@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChronoOS 99 · 伪桌面解谜</title>
+  <link rel="stylesheet" href="styles/style.css" />
+</head>
+<body>
+  <div class="desktop" id="desktop">
+    <div class="icons-grid" id="desktopIcons"></div>
+    <div id="windowsLayer"></div>
+
+    <div class="taskbar">
+      <button class="start-btn" id="btnStart">⊞ 开始</button>
+      <div class="task-progress">解谜进度：<strong id="progressText">0 / 5</strong></div>
+      <div class="taskbar-right">
+        <button class="tray-btn" id="btnHint">💡 提示便签</button>
+        <button class="tray-btn" id="btnReset">重置系统</button>
+        <button class="tray-btn" id="btnMute">🔊</button>
+        <button class="clock-btn" id="btnClock" title="点击调整系统日期与时间">1999-12-31 23:55</button>
+      </div>
+    </div>
+
+    <div class="start-menu hidden" id="startMenu">
+      <div class="start-head">ChronoOS 99</div>
+      <button class="start-item" data-app="explorer">📁 文件管理器</button>
+      <button class="start-item" data-app="recycle">🗑️ 回收站</button>
+      <button class="start-item" data-app="terminal">💻 命令行终端</button>
+      <button class="start-item" data-app="taskmgr">⚙️ 任务管理器</button>
+      <button class="start-item" data-app="clock">🕒 调整系统时间</button>
+    </div>
+  </div>
+  <script src="js/game.js"></script>
+</body>
+</html>
