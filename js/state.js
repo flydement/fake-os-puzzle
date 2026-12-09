@@ -1,0 +1,356 @@
+(function () {
+  "use strict";
+
+  const NS = (window.ChronoOS = window.ChronoOS || {});
+
+  const STORE_KEY = "chrono_os_99_state_v2";
+
+  // 简易事件总线
+  const listeners = {};
+  NS.bus = {
+    on(evt, fn) {
+      (listeners[evt] = listeners[evt] || []).push(fn);
+    },
+    emit(evt, payload) {
+      (listeners[evt] || []).forEach((fn) => {
+        try { fn(payload); } catch (e) {}
+      });
+    }
+  };
+
+  // 成就定义
+  const ACHIEVEMENTS = [
+    { id: "restorer", icon: "🗑️", name: "拾荒者", desc: "从回收站还原了林远的维修备忘录。" },
+    { id: "y2k_witness", icon: "🎆", name: "跨年见证者", desc: "把系统时间拨入千禧年（2000年）并解除时间锁。" },
+    { id: "detective", icon: "📧", name: "细心调查员", desc: "翻阅邮件与像素相册，收集到解密密钥线索。" },
+    { id: "sysadmin", icon: "🛠️", name: "系统管理员", desc: "开启调试模式并终止了占资源的守护进程。" },
+    { id: "terminal_pro", icon: "💻", name: "极客终端", desc: "在 ChronoTerm 命令行中执行了至少 5 条指令。" },
+    { id: "retro_style", icon: "🎨", name: "复古美学", desc: "在控制面板切换过壁纸、主题或 CRT 扫描线。" },
+    { id: "minesweeper_win", icon: "💣", name: "扫雷老兵", desc: "在 1999 年的旧电脑上通关了一局扫雷 99。" },
+    { id: "final_plan", icon: "💌", name: "最终计划", desc: "成功解密《最终计划.locked》，完成全部 7 步主线。" },
+    { id: "time_traveler", icon: "⏳", name: "时光旅人（隐藏）", desc: "发现隐藏密钥 1999-LIN，读到了写给未来的彩蛋信。" }
+  ];
+
+  // 邮件数据
+  const MAILS = [
+    {
+      id: "mail_y2k",
+      from: "IT运维部 <ops@chrono99.local>",
+      to: "林远 <lin@chrono99.local>",
+      date: "1999-12-31 18:20",
+      subject: "【紧急】千年虫（Y2K）时钟自检与锁文件说明",
+      clue: true,
+      body:
+        "各位同事：\n\n" +
+        "今晚 23:59 即将跨入 2000 年。老旧主机上的时间校验模块会在年份 >= 2000 时自动放行「千禧档案」。\n\n" +
+        "另外提醒：如果你发现某些 .locked 加密档案无法读取，请检查任务管理器里是否有驻留的 lock_guard.exe 进程（PID 1999），" +
+        "在开启 C:\\System\\config.ini 中的 debug_mode=true 后将其结束，再于终端使用 decode <密钥> 解密。\n\n" +
+        "—— IT运维部 1999年除夕值班组"
+    },
+    {
+      id: "mail_chenmo",
+      from: "陈默 <chenmo@chrono99.local>",
+      to: "林远 <lin@chrono99.local>",
+      date: "1999-12-31 21:42",
+      subject: "天台跨年照片我已经拷进相册了！",
+      clue: true,
+      body:
+        "老林：\n\n" +
+        "刚拍的「1999跨年天台.bmp」和你的「工作台快照.bmp」我都放到「像素相册」里了。\n" +
+        "听说你把《最终计划》锁成了 7 层连环谜题？哈哈，真有你的。\n" +
+        "对了，天台对面霓虹灯牌上亮着的那四个数字，就是你设的主解密密钥吧？\n\n" +
+        "祝新年快乐，明天见！\n—— 陈默"
+    },
+    {
+      id: "mail_linxia",
+      from: "林夏 <xia@home99.net>",
+      to: "林远 <lin@chrono99.local>",
+      date: "1999-12-31 22:15",
+      subject: "哥，除夕夜别光顾着写程序啦",
+      clue: false,
+      body:
+        "哥：\n\n" +
+        "妈让我问你什么时候回来吃饺子！你电脑里那个 ChronoAmp 播放器我刚刚偷听了两首，" +
+        "《1999除夕夜.mid》旋律还挺好听的。\n\n" +
+        "对了，你平时总爱把自己的签名缩写和年份拼在一起当彩蛋密码（像 1999-LIN 这种），" +
+        "这次是不是也在终端里藏了什么秘密指令？\n\n" +
+        "—— 小夏"
+    },
+    {
+      id: "mail_draft",
+      from: "林远 <lin@chrono99.local>",
+      to: "（草稿箱 · 未发送）",
+      date: "1999-12-31 23:48",
+      subject: "给未来打开这台机器的人",
+      clue: false,
+      body:
+        "还有十二分钟就是新世纪了。\n" +
+        "我把一些维修备忘录扔进了回收站，把日记藏成了隐藏文件，又把最终计划交给了守护进程看管。\n" +
+        "如果真的有人在很久以后重新点亮这块 CRT 屏幕……\n" +
+        "不妨也去 C:\\System\\boot.log 看看，那里记着一个小彩蛋。"
+    }
+  ];
+
+  // 主线 7 步清单
+  const STEPS = [
+    { key: "memoRestored", label: "1. 从「回收站」还原《维修备忘录.txt》" },
+    { key: "renamedClue", label: "2. 在「文件管理器」显示隐藏文件，将 .secret_2000.dat 改后缀为 .txt" },
+    { key: "timeUnlocked", label: "3. 将系统时间调至 2000 年之后，并打开 .secret_2000.txt 解除时间锁" },
+    { key: "clueFound", label: "4. 翻阅「ChronoMail 邮件」或「像素相册」，确认最终解密密钥" },
+    { key: "debugEnabled", label: "5. 用记事本编辑 C:\\System\\config.ini，设置 debug_mode=true 并保存" },
+    { key: "lockerKilled", label: "6. 在「任务管理器」（或终端）结束占用资源的 lock_guard.exe" },
+    { key: "decoded", label: "7. 在「命令行终端」执行 decode 2000，解密《最终计划.locked》" }
+  ];
+
+  function defaultState() {
+    return {
+      year: 1999,
+      month: 12,
+      day: 31,
+      hour: 23,
+      minute: 55,
+      showHidden: false,
+      memoRestored: false,
+      draftRestored: false,
+      renamedClue: false,
+      timeUnlocked: false,
+      y2kTriggered: false,
+      clueFound: false,
+      debugEnabled: false,
+      lockerKilled: false,
+      decoded: false,
+      secretDecoded: false,
+      readMails: [],
+      viewedPhotos: [],
+      achievements: [],
+      termCmdCount: 0,
+      hintLevel: {},
+      theme: "classic",
+      wallpaper: "teal",
+      crt: true,
+      muted: false,
+      startedAt: Date.now(),
+      completedAt: null,
+      configText:
+        "# ChronoOS 99 系统配置 (C:\\System\\config.ini)\n" +
+        "owner=LinYuan\n" +
+        "build=1999.12.31\n" +
+        "debug_mode=false\n" +
+        "terminal_decode=strict\n"
+    };
+  }
+
+  let state = null;
+
+  function save() {
+    if (!state) return;
+    state.muted = NS.audio.isMuted();
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch (e) {}
+  }
+
+  function load(reset) {
+    if (reset) {
+      try { localStorage.removeItem(STORE_KEY); } catch (e) {}
+      state = defaultState();
+    } else {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            state = Object.assign(defaultState(), parsed);
+          }
+        }
+      } catch (e) {}
+      if (!state) state = defaultState();
+    }
+    NS.audio.setMuted(!!state.muted);
+    applyVisualSettings();
+    NS.bus.emit("state:change");
+    return state;
+  }
+
+  function applyVisualSettings() {
+    if (!state) return;
+    document.body.classList.remove("theme-classic", "theme-midnight", "theme-amber");
+    document.body.classList.add("theme-" + (state.theme || "classic"));
+    document.body.classList.remove("wp-teal", "wp-starry", "wp-sunset");
+    document.body.classList.add("wp-" + (state.wallpaper || "teal"));
+    document.body.classList.toggle("crt-on", !!state.crt);
+  }
+
+  function countSteps() {
+    if (!state) return 0;
+    return STEPS.reduce((acc, s) => acc + (state[s.key] ? 1 : 0), 0);
+  }
+
+  function unlockAchievement(id) {
+    if (!state || state.achievements.includes(id)) return false;
+    const def = ACHIEVEMENTS.find((a) => a.id === id);
+    if (!def) return false;
+    state.achievements.push(id);
+    save();
+    NS.audio.playSfx("achieve");
+    NS.bus.emit("toast", {
+      title: `🏆 解锁成就：${def.icon} ${def.name}`,
+      body: def.desc
+    });
+    NS.bus.emit("state:change");
+    return true;
+  }
+
+  function markMailRead(id) {
+    if (!state.readMails.includes(id)) {
+      state.readMails.push(id);
+    }
+    const mail = MAILS.find((m) => m.id === id);
+    if (mail && mail.clue && !state.clueFound) {
+      state.clueFound = true;
+      unlockAchievement("detective");
+      NS.bus.emit("toast", {
+        title: "🔍 线索已记录",
+        body: "你从邮件中找到了关于千禧解密密钥与守护进程的关键线索！"
+      });
+    }
+    save();
+    NS.bus.emit("state:change");
+  }
+
+  function markPhotoViewed(id) {
+    if (!state.viewedPhotos.includes(id)) {
+      state.viewedPhotos.push(id);
+    }
+    if (id === "rooftop" && !state.clueFound) {
+      state.clueFound = true;
+      unlockAchievement("detective");
+      NS.bus.emit("toast", {
+        title: "🖼️ 相册线索发现",
+        body: "天台霓虹灯牌上的「2000」似乎就是解密密钥！"
+      });
+    }
+    save();
+    NS.bus.emit("state:change");
+  }
+
+  function getUnreadMailCount() {
+    if (!state) return 0;
+    return MAILS.filter((m) => !state.readMails.includes(m.id)).length;
+  }
+
+  function getElapsedString() {
+    const end = state.completedAt || Date.now();
+    const sec = Math.max(0, Math.floor((end - (state.startedAt || end)) / 1000));
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }
+
+  // 虚拟文件系统视图（供 Explorer 与 Terminal 共用）
+  function listDir(path) {
+    const p = (path || "C:\\MyFiles").replace(/\//g, "\\");
+    if (p === "C:\\" || p === "C:") {
+      return [
+        { type: "dir", name: "MyFiles", path: "C:\\MyFiles", desc: "个人文档与加密档案" },
+        { type: "dir", name: "System", path: "C:\\System", desc: "系统配置与启动日志" },
+        { type: "dir", name: "Photos", path: "C:\\MyFiles\\Photos", desc: "1999 像素相册目录" }
+      ];
+    }
+    if (p === "C:\\System") {
+      return [
+        { type: "config", name: "config.ini", path: "C:\\System\\config.ini", desc: "ChronoOS 99 核心配置" },
+        {
+          type: "note",
+          name: "boot.log",
+          path: "C:\\System\\boot.log",
+          desc: "系统启动日志（含隐藏提示）",
+          content:
+            "[1999-12-31 23:55:01] ChronoOS 99 Kernel Ready.\n" +
+            "[1999-12-31 23:55:02] Mounted C:\\MyFiles (FAT32)\n" +
+            "[1999-12-31 23:55:02] Started lock_guard.exe (PID 1999) — locking 最终计划.locked\n" +
+            "[1999-12-31 23:55:03] Note from LinYuan: 终端还支持隐藏指令 `decode 1999-lin` 哦。"
+        }
+      ];
+    }
+    if (p === "C:\\MyFiles\\Photos") {
+      return [
+        { type: "photo", photoId: "rooftop", name: "1999跨年天台.bmp", desc: "陈默拍摄 · 像素图" },
+        { type: "photo", photoId: "desk", name: "工作台快照.bmp", desc: "林远的旧电脑桌" },
+        { type: "photo", photoId: "fireworks", name: "千禧烟花.bmp", desc: state.year >= 2000 ? "2000年已显影" : "等待千禧年显影" }
+      ];
+    }
+    // 默认 C:\MyFiles
+    const list = [
+      { type: "dir", name: "Photos", path: "C:\\MyFiles\\Photos", desc: "像素相册文件夹" },
+      { type: "config", name: "config.ini（快捷方式）", path: "C:\\System\\config.ini", desc: "指向 C:\\System\\config.ini" }
+    ];
+    if (state.memoRestored) {
+      list.push({
+        type: "note",
+        name: "维修备忘录.txt",
+        path: "C:\\MyFiles\\维修备忘录.txt",
+        desc: "已从回收站还原",
+        content:
+          "维修备忘录（林远 · 1999.12.31）\n\n" +
+          "1. 秘密日记我藏成了隐藏文件「.secret_2000.dat」，在文件管理器里勾选“显示隐藏文件”并将后缀改为 .txt 就能查看。\n" +
+          "2. 日记挂了千禧年时间锁，系统年份必须进入 2000 年（或之后）才能打开。\n" +
+          "3. 关于《最终计划.locked》的解密步骤和密钥，去「ChronoMail 邮件」和「像素相册」翻一翻就明白了。"
+      });
+    }
+    if (state.draftRestored) {
+      list.push({
+        type: "note",
+        name: "未寄出的信.bak",
+        path: "C:\\MyFiles\\未寄出的信.bak",
+        desc: "已从回收站还原的碎片",
+        content:
+          "（文件部分损坏，仅余片段）\n\n" +
+          "……有时候觉得 1999 年过得太快了，拨号猫呲啦呲啦响着，硬盘灯一闪一闪。\n" +
+          "等过完今晚，不知道 2026 年的电脑会变成什么样子？还会有人记得扫雷和复古终端吗？"
+      });
+    }
+    if (state.showHidden) {
+      if (!state.renamedClue) {
+        list.push({
+          type: "secret_dat",
+          name: ".secret_2000.dat",
+          hidden: true,
+          desc: "隐藏文件 · 扩展名被伪装为 .dat"
+        });
+      } else {
+        list.push({
+          type: "secret_txt",
+          name: ".secret_2000.txt",
+          hidden: true,
+          desc: state.timeUnlocked ? "千禧时间锁已解除" : "受千禧年时间锁保护"
+        });
+      }
+    }
+    if (state.secretDecoded) {
+      list.push({
+        type: "secret_bonus",
+        name: "致2026年的彩蛋信.txt",
+        desc: "隐藏支线已解锁"
+      });
+    }
+    return list;
+  }
+
+  NS.store = {
+    ACHIEVEMENTS,
+    MAILS,
+    STEPS,
+    get: () => state,
+    load,
+    save,
+    applyVisualSettings,
+    countSteps,
+    unlockAchievement,
+    markMailRead,
+    markPhotoViewed,
+    getUnreadMailCount,
+    getElapsedString,
+    listDir
+  };
+})();

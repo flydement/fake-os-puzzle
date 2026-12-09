@@ -2,35 +2,127 @@
 <html lang="zh-CN">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>ChronoOS 99 · 伪桌面解谜</title>
   <link rel="stylesheet" href="styles/style.css" />
 </head>
-<body>
-  <div class="desktop" id="desktop">
-    <div class="icons-grid" id="desktopIcons"></div>
-    <div id="windowsLayer"></div>
+<body class="theme-classic wp-teal">
+  <!-- 开机自检与启动画面 -->
+  <div class="boot-screen" id="bootScreen" role="dialog" aria-label="ChronoOS 99 启动中">
+    <div class="boot-bios" id="bootBios">
+      <div class="bios-head">
+        <span>ChronoBIOS v4.99 (C) 1999 Chrono Microsystems</span>
+        <span>Y2K READY: <strong class="bios-warn">UNVERIFIED</strong></span>
+      </div>
+      <div class="bios-log" id="biosLog"></div>
+      <div class="boot-splash hidden" id="bootSplash">
+        <div class="splash-logo">
+          <div class="splash-grid">
+            <span class="sq sq1"></span><span class="sq sq2"></span>
+            <span class="sq sq3"></span><span class="sq sq4"></span>
+          </div>
+          <div class="splash-title">ChronoOS <span>99</span></div>
+          <div class="splash-sub">Personal Time-Capsule Edition · Build 1999.12.31</div>
+        </div>
+        <div class="splash-bar"><div class="splash-bar-fill" id="splashBarFill"></div></div>
+        <div class="splash-status" id="splashStatus">正在挂载磁盘 C:\ ...</div>
+      </div>
+      <button class="bios-skip" id="btnSkipBoot" type="button">按任意键或点击此处跳过启动 [ESC]</button>
+    </div>
+  </div>
 
-    <div class="taskbar">
-      <button class="start-btn" id="btnStart">⊞ 开始</button>
-      <div class="task-progress">解谜进度：<strong id="progressText">0 / 5</strong></div>
-      <div class="taskbar-right">
-        <button class="tray-btn" id="btnHint">💡 提示便签</button>
-        <button class="tray-btn" id="btnReset">重置系统</button>
-        <button class="tray-btn" id="btnMute">🔊</button>
-        <button class="clock-btn" id="btnClock" title="点击调整系统日期与时间">1999-12-31 23:55</button>
+  <!-- 主桌面环境 -->
+  <div class="desktop" id="desktop">
+    <!-- 装饰性像素星空/晚霞背景层 -->
+    <canvas class="desktop-bg-canvas" id="desktopBgCanvas" aria-hidden="true"></canvas>
+    <!-- CRT 扫描线覆盖层 -->
+    <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
+
+    <!-- 桌面图标网格 -->
+    <div class="icons-grid" id="desktopIcons" role="list" aria-label="桌面图标"></div>
+
+    <!-- 窗口容器 -->
+    <div id="windowsLayer" class="windows-layer"></div>
+
+    <!-- 桌面右键菜单 -->
+    <div class="context-menu hidden" id="contextMenu" role="menu">
+      <button class="ctx-item" data-ctx="refresh" type="button">🔄 刷新桌面</button>
+      <button class="ctx-item" data-ctx="arrange" type="button">📐 整理窗口层叠</button>
+      <div class="ctx-sep"></div>
+      <button class="ctx-item" data-ctx="terminal" type="button">💻 在此处打开终端</button>
+      <button class="ctx-item" data-ctx="explorer" type="button">📁 打开文件管理器</button>
+      <div class="ctx-sep"></div>
+      <button class="ctx-item" data-ctx="crt" type="button">📺 切换 CRT 扫描线</button>
+      <button class="ctx-item" data-ctx="control" type="button">🎨 个性化与显示属性</button>
+    </div>
+
+    <!-- 气泡通知容器 -->
+    <div class="toast-stack" id="toastStack" aria-live="polite"></div>
+
+    <!-- Y2K 跨年闪屏特效层 -->
+    <div class="y2k-flash hidden" id="y2kFlash" aria-hidden="true">
+      <div class="y2k-banner">
+        <div class="y2k-year">2000</div>
+        <div class="y2k-sub">MILLENNIUM ROLLOVER COMPLETE · 千禧年时间锁已松动</div>
       </div>
     </div>
 
-    <div class="start-menu hidden" id="startMenu">
-      <div class="start-head">ChronoOS 99</div>
-      <button class="start-item" data-app="explorer">📁 文件管理器</button>
-      <button class="start-item" data-app="recycle">🗑️ 回收站</button>
-      <button class="start-item" data-app="terminal">💻 命令行终端</button>
-      <button class="start-item" data-app="taskmgr">⚙️ 任务管理器</button>
-      <button class="start-item" data-app="clock">🕒 调整系统时间</button>
+    <!-- 底部任务栏 -->
+    <div class="taskbar" id="taskbar">
+      <button class="start-btn" id="btnStart" type="button" aria-expanded="false" aria-controls="startMenu">
+        <span class="start-logo" aria-hidden="true">⊞</span>
+        <span>开始</span>
+      </button>
+
+      <div class="taskbar-divider"></div>
+
+      <!-- 打开窗口标签栏 -->
+      <div class="task-windows" id="taskWindows" role="tablist" aria-label="已打开的窗口"></div>
+
+      <div class="taskbar-right">
+        <button class="tray-pill progress-pill" id="btnProgress" type="button" title="查看解谜进度与成就">
+          <span class="pill-dot" id="progressDot"></span>
+          <span class="pill-label">进度</span>
+          <strong id="progressText">0 / 7</strong>
+        </button>
+        <button class="tray-btn" id="btnHint" type="button" title="智能渐进式提示">💡 提示</button>
+        <button class="tray-btn" id="btnMusicMini" type="button" title="打开复古播放器 ChronoAmp">🎵</button>
+        <button class="tray-btn" id="btnMute" type="button" title="静音 / 取消静音">🔊</button>
+        <button class="clock-btn" id="btnClock" type="button" title="点击调整系统日期与时间">1999-12-31 23:55</button>
+      </div>
+    </div>
+
+    <!-- 开始菜单 -->
+    <div class="start-menu hidden" id="startMenu" role="menu">
+      <div class="start-rail" aria-hidden="true">
+        <span>ChronoOS <strong>99</strong></span>
+      </div>
+      <div class="start-list">
+        <div class="start-section">核心工具</div>
+        <button class="start-item" data-app="explorer" type="button">📁 文件管理器</button>
+        <button class="start-item" data-app="mail" type="button">📧 ChronoMail 邮件 <span class="badge-unread hidden" id="startMailBadge">0</span></button>
+        <button class="start-item" data-app="photos" type="button">🖼️ 像素相册</button>
+        <button class="start-item" data-app="terminal" type="button">💻 命令行终端</button>
+        <button class="start-item" data-app="taskmgr" type="button">⚙️ 任务管理器</button>
+        <button class="start-item" data-app="recycle" type="button">🗑️ 回收站</button>
+        <div class="start-sep"></div>
+        <div class="start-section">附件与娱乐</div>
+        <button class="start-item" data-app="player" type="button">🎵 ChronoAmp 播放器</button>
+        <button class="start-item" data-app="minesweeper" type="button">💣 扫雷 99</button>
+        <button class="start-item" data-app="control" type="button">🎨 控制面板 / 显示</button>
+        <button class="start-item" data-app="achievements" type="button">🏆 成就与调查进度</button>
+        <button class="start-item" data-app="clock" type="button">🕒 日期与时间属性</button>
+        <div class="start-sep"></div>
+        <button class="start-item start-danger" id="btnReset" type="button">🔄 重置系统档案</button>
+      </div>
     </div>
   </div>
-  <script src="js/game.js"></script>
+
+  <!-- 模块化脚本（零外部依赖，兼容双击 file:// 直接运行） -->
+  <script src="js/audio.js"></script>
+  <script src="js/state.js"></script>
+  <script src="js/wm.js"></script>
+  <script src="js/apps.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>
