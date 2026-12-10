@@ -3,9 +3,8 @@
 
   const NS = (window.ChronoOS = window.ChronoOS || {});
 
-  const STORE_KEY = "chrono_os_99_state_v2";
+  const STORE_KEY = "chrono_os_99_state_v3";
 
-  // 简易事件总线
   const listeners = {};
   NS.bus = {
     on(evt, fn) {
@@ -18,7 +17,7 @@
     }
   };
 
-  // 成就定义
+  // 14 枚成就定义
   const ACHIEVEMENTS = [
     { id: "restorer", icon: "🗑️", name: "拾荒者", desc: "从回收站还原了林远的维修备忘录。" },
     { id: "y2k_witness", icon: "🎆", name: "跨年见证者", desc: "把系统时间拨入千禧年（2000年）并解除时间锁。" },
@@ -28,10 +27,14 @@
     { id: "retro_style", icon: "🎨", name: "复古美学", desc: "在控制面板切换过壁纸、主题或 CRT 扫描线。" },
     { id: "minesweeper_win", icon: "💣", name: "扫雷老兵", desc: "在 1999 年的旧电脑上通关了一局扫雷 99。" },
     { id: "final_plan", icon: "💌", name: "最终计划", desc: "成功解密《最终计划.locked》，完成全部 7 步主线。" },
-    { id: "time_traveler", icon: "⏳", name: "时光旅人（隐藏）", desc: "发现隐藏密钥 1999-LIN，读到了写给未来的彩蛋信。" }
+    { id: "time_traveler", icon: "⏳", name: "时光旅人（隐藏）", desc: "发现隐藏密钥 1999-LIN，读到了写给未来的彩蛋信。" },
+    { id: "dialup_surfer", icon: "📞", name: "56K 冲浪手", desc: "通过 56K 调制解调器成功拨号连上千禧网络。" },
+    { id: "bbs_member", icon: "🌐", name: "星火网友", desc: "在 1999 星火 BBS 的除夕灌水区留下自己的跨年帖。" },
+    { id: "pixel_artist", icon: "🖌️", name: "像素画师", desc: "使用 ChronoPaint 99 创作并保存了一幅画作到相册。" },
+    { id: "hex_hacker", icon: "🔍", name: "逆向黑客", desc: "用十六进制查看器检视加密文件，发现了底层暗码。" },
+    { id: "starfire_vault", icon: "🌟", name: "星火归档（第二章）", desc: "解开星火 BBS 私密版块，读到《2000年元旦的承诺》。" }
   ];
 
-  // 邮件数据
   const MAILS = [
     {
       id: "mail_y2k",
@@ -59,7 +62,7 @@
         "刚拍的「1999跨年天台.bmp」和你的「工作台快照.bmp」我都放到「像素相册」里了。\n" +
         "听说你把《最终计划》锁成了 7 层连环谜题？哈哈，真有你的。\n" +
         "对了，天台对面霓虹灯牌上亮着的那四个数字，就是你设的主解密密钥吧？\n\n" +
-        "祝新年快乐，明天见！\n—— 陈默"
+        "今晚 16300 拨号线路还通着，有空上「星火 BBS」灌水啊！\n—— 陈默"
     },
     {
       id: "mail_linxia",
@@ -86,12 +89,12 @@
       body:
         "还有十二分钟就是新世纪了。\n" +
         "我把一些维修备忘录扔进了回收站，把日记藏成了隐藏文件，又把最终计划交给了守护进程看管。\n" +
-        "如果真的有人在很久以后重新点亮这块 CRT 屏幕……\n" +
-        "不妨也去 C:\\System\\boot.log 看看，那里记着一个小彩蛋。"
+        "如果你对底层字节感兴趣，也可以在文件管理器里用「Hex 检视」看看 .secret_2000.dat —— 我在里面埋了星火 BBS 私密归档的口令。\n" +
+        "另外，C:\\System\\boot.log 里也记着一个小彩蛋。"
     }
   ];
 
-  // 主线 7 步清单
+  // 第一章：主线 7 步
   const STEPS = [
     { key: "memoRestored", label: "1. 从「回收站」还原《维修备忘录.txt》" },
     { key: "renamedClue", label: "2. 在「文件管理器」显示隐藏文件，将 .secret_2000.dat 改后缀为 .txt" },
@@ -102,6 +105,13 @@
     { key: "decoded", label: "7. 在「命令行终端」执行 decode 2000，解密《最终计划.locked》" }
   ];
 
+  // 第二章：千禧连线 3 步
+  const CH2_STEPS = [
+    { key: "dialConnected", label: "1. 打开「拨号上网 56K」拨打 16300 连上千禧网络" },
+    { key: "hexInspected", label: "2. 用「Hex 检视」分析加密文件，找出星火 BBS 私密口令" },
+    { key: "bbsVaultUnlocked", label: "3. 登录「星火 BBS」进入私密归档，解锁《2000年元旦的承诺》" }
+  ];
+
   function defaultState() {
     return {
       year: 1999,
@@ -109,6 +119,7 @@
       day: 31,
       hour: 23,
       minute: 55,
+      second: 0,
       showHidden: false,
       memoRestored: false,
       draftRestored: false,
@@ -120,6 +131,13 @@
       lockerKilled: false,
       decoded: false,
       secretDecoded: false,
+      // 第二章与扩展应用状态
+      dialConnected: false,
+      hexInspected: false,
+      bbsVaultUnlocked: false,
+      bbsUserPosts: [],
+      savedPaintings: [],
+      stickyText: "【我的调查笔记】\n• 密钥线索：\n• 进程 PID：\n• BBS 口令：\n",
       readMails: [],
       viewedPhotos: [],
       achievements: [],
@@ -136,7 +154,8 @@
         "owner=LinYuan\n" +
         "build=1999.12.31\n" +
         "debug_mode=false\n" +
-        "terminal_decode=strict\n"
+        "terminal_decode=strict\n" +
+        "modem_dial=16300\n"
     };
   }
 
@@ -156,7 +175,7 @@
       state = defaultState();
     } else {
       try {
-        const raw = localStorage.getItem(STORE_KEY);
+        const raw = localStorage.getItem(STORE_KEY) || localStorage.getItem("chrono_os_99_state_v2");
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && typeof parsed === "object") {
@@ -184,6 +203,11 @@
   function countSteps() {
     if (!state) return 0;
     return STEPS.reduce((acc, s) => acc + (state[s.key] ? 1 : 0), 0);
+  }
+
+  function countCh2Steps() {
+    if (!state) return 0;
+    return CH2_STEPS.reduce((acc, s) => acc + (state[s.key] ? 1 : 0), 0);
   }
 
   function unlockAchievement(id) {
@@ -247,7 +271,6 @@
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }
 
-  // 虚拟文件系统视图（供 Explorer 与 Terminal 共用）
   function listDir(path) {
     const p = (path || "C:\\MyFiles").replace(/\//g, "\\");
     if (p === "C:\\" || p === "C:") {
@@ -269,18 +292,28 @@
             "[1999-12-31 23:55:01] ChronoOS 99 Kernel Ready.\n" +
             "[1999-12-31 23:55:02] Mounted C:\\MyFiles (FAT32)\n" +
             "[1999-12-31 23:55:02] Started lock_guard.exe (PID 1999) — locking 最终计划.locked\n" +
+            "[1999-12-31 23:55:03] Modem COM3 Ready: Dial 16300 for Starfire BBS\n" +
             "[1999-12-31 23:55:03] Note from LinYuan: 终端还支持隐藏指令 `decode 1999-lin` 哦。"
         }
       ];
     }
     if (p === "C:\\MyFiles\\Photos") {
-      return [
+      const photos = [
         { type: "photo", photoId: "rooftop", name: "1999跨年天台.bmp", desc: "陈默拍摄 · 像素图" },
         { type: "photo", photoId: "desk", name: "工作台快照.bmp", desc: "林远的旧电脑桌" },
         { type: "photo", photoId: "fireworks", name: "千禧烟花.bmp", desc: state.year >= 2000 ? "2000年已显影" : "等待千禧年显影" }
       ];
+      (state.savedPaintings || []).forEach((pt, idx) => {
+        photos.push({
+          type: "photo",
+          photoId: "custom_" + idx,
+          name: pt.name || `我的画作_${idx + 1}.bmp`,
+          desc: `ChronoPaint 99 创作 · ${pt.date || "1999"}`
+        });
+      });
+      return photos;
     }
-    // 默认 C:\MyFiles
+
     const list = [
       { type: "dir", name: "Photos", path: "C:\\MyFiles\\Photos", desc: "像素相册文件夹" },
       { type: "config", name: "config.ini（快捷方式）", path: "C:\\System\\config.ini", desc: "指向 C:\\System\\config.ini" }
@@ -295,7 +328,8 @@
           "维修备忘录（林远 · 1999.12.31）\n\n" +
           "1. 秘密日记我藏成了隐藏文件「.secret_2000.dat」，在文件管理器里勾选“显示隐藏文件”并将后缀改为 .txt 就能查看。\n" +
           "2. 日记挂了千禧年时间锁，系统年份必须进入 2000 年（或之后）才能打开。\n" +
-          "3. 关于《最终计划.locked》的解密步骤和密钥，去「ChronoMail 邮件」和「像素相册」翻一翻就明白了。"
+          "3. 关于《最终计划.locked》的解密步骤和密钥，去「ChronoMail 邮件」和「像素相册」翻一翻就明白了。\n" +
+          "4. 如果想探索「星火 BBS」私密归档，试试对 .secret_2000 文件使用「Hex 检视」。"
       });
     }
     if (state.draftRestored) {
@@ -307,7 +341,7 @@
         content:
           "（文件部分损坏，仅余片段）\n\n" +
           "……有时候觉得 1999 年过得太快了，拨号猫呲啦呲啦响着，硬盘灯一闪一闪。\n" +
-          "等过完今晚，不知道 2026 年的电脑会变成什么样子？还会有人记得扫雷和复古终端吗？"
+          "等过完今晚，不知道 2026 年的电脑会变成什么样子？还会有人记得扫雷、画图板和星火 BBS 吗？"
       });
     }
     if (state.showHidden) {
@@ -316,14 +350,16 @@
           type: "secret_dat",
           name: ".secret_2000.dat",
           hidden: true,
-          desc: "隐藏文件 · 扩展名被伪装为 .dat"
+          hexTarget: "secret_dat",
+          desc: "隐藏文件 · 扩展名被伪装为 .dat（支持 Hex 检视）"
         });
       } else {
         list.push({
           type: "secret_txt",
           name: ".secret_2000.txt",
           hidden: true,
-          desc: state.timeUnlocked ? "千禧时间锁已解除" : "受千禧年时间锁保护"
+          hexTarget: "secret_dat",
+          desc: state.timeUnlocked ? "千禧时间锁已解除（支持 Hex 检视）" : "受千禧年时间锁保护"
         });
       }
     }
@@ -341,11 +377,13 @@
     ACHIEVEMENTS,
     MAILS,
     STEPS,
+    CH2_STEPS,
     get: () => state,
     load,
     save,
     applyVisualSettings,
     countSteps,
+    countCh2Steps,
     unlockAchievement,
     markMailRead,
     markPhotoViewed,

@@ -7,10 +7,11 @@
   const taskWindows = document.getElementById("taskWindows");
   const toastStack = document.getElementById("toastStack");
   const contextMenu = document.getElementById("contextMenu");
+  const snapPreview = document.getElementById("snapPreview");
 
   let zCounter = 20;
   let cascadeOffset = 0;
-  const openMap = new Map(); // id -> { win, tab, title, onClose, onSave }
+  const openMap = new Map();
 
   function clampPos(x, y, w, h) {
     const maxX = Math.max(4, window.innerWidth - Math.min(w || 420, window.innerWidth - 12) - 4);
@@ -83,6 +84,41 @@
     NS.audio.playSfx("click");
   }
 
+  function shakeWindow(id) {
+    const entry = openMap.get(id);
+    if (!entry) return;
+    entry.win.classList.remove("shake");
+    void entry.win.offsetWidth;
+    entry.win.classList.add("shake");
+    setTimeout(() => entry.win.classList.remove("shake"), 350);
+  }
+
+  function updateSnapPreview(snapZone) {
+    if (!snapPreview) return;
+    if (!snapZone) {
+      snapPreview.classList.add("hidden");
+      return;
+    }
+    snapPreview.classList.remove("hidden");
+    const usableH = window.innerHeight - 40;
+    if (snapZone === "left") {
+      snapPreview.style.left = "0px";
+      snapPreview.style.top = "0px";
+      snapPreview.style.width = Math.floor(window.innerWidth / 2) + "px";
+      snapPreview.style.height = usableH + "px";
+    } else if (snapZone === "right") {
+      snapPreview.style.left = Math.floor(window.innerWidth / 2) + "px";
+      snapPreview.style.top = "0px";
+      snapPreview.style.width = Math.floor(window.innerWidth / 2) + "px";
+      snapPreview.style.height = usableH + "px";
+    } else if (snapZone === "top") {
+      snapPreview.style.left = "0px";
+      snapPreview.style.top = "0px";
+      snapPreview.style.width = window.innerWidth + "px";
+      snapPreview.style.height = usableH + "px";
+    }
+  }
+
   function createWindow(opts) {
     const id = opts.id;
     const existing = openMap.get(id);
@@ -117,7 +153,6 @@
     if (height) win.style.height = height + "px";
     win.style.zIndex = ++zCounter;
 
-    // 标题栏
     const bar = document.createElement("div");
     bar.className = "win-title";
     const titleSpan = document.createElement("span");
@@ -161,7 +196,6 @@
     win.append(bar, body, resizer);
     windowsLayer.appendChild(win);
 
-    // 任务栏标签
     const tab = document.createElement("button");
     tab.type = "button";
     tab.className = "task-tab";
@@ -178,8 +212,8 @@
       }
     });
 
-    // 拖拽与缩放
     let dragMode = null;
+    let snapZone = null;
     let ox = 0, oy = 0, startW = 0, startH = 0, startX = 0, startY = 0;
 
     function onMove(e) {
@@ -189,6 +223,15 @@
         const ny = Math.max(0, Math.min(e.clientY - oy, window.innerHeight - 76));
         win.style.left = nx + "px";
         win.style.top = ny + "px";
+
+        // 桌面端贴边吸附检测
+        if (window.innerWidth > 760) {
+          if (e.clientY <= 10) snapZone = "top";
+          else if (e.clientX <= 12) snapZone = "left";
+          else if (e.clientX >= window.innerWidth - 12) snapZone = "right";
+          else snapZone = null;
+          updateSnapPreview(snapZone);
+        }
       } else if (dragMode === "resize") {
         const nw = Math.max(300, Math.min(window.innerWidth - win.offsetLeft - 8, startW + (e.clientX - startX)));
         const nh = Math.max(190, Math.min(window.innerHeight - win.offsetTop - 48, startH + (e.clientY - startY)));
@@ -196,7 +239,29 @@
         win.style.height = nh + "px";
       }
     }
+
     function onUp() {
+      if (dragMode === "move" && snapZone) {
+        const usableH = window.innerHeight - 40;
+        if (snapZone === "top") {
+          win.classList.add("maximized");
+        } else if (snapZone === "left") {
+          win.classList.remove("maximized");
+          win.style.left = "0px";
+          win.style.top = "0px";
+          win.style.width = Math.floor(window.innerWidth / 2) + "px";
+          win.style.height = usableH + "px";
+        } else if (snapZone === "right") {
+          win.classList.remove("maximized");
+          win.style.left = Math.floor(window.innerWidth / 2) + "px";
+          win.style.top = "0px";
+          win.style.width = Math.floor(window.innerWidth / 2) + "px";
+          win.style.height = usableH + "px";
+        }
+        NS.audio.playSfx("click");
+      }
+      snapZone = null;
+      updateSnapPreview(null);
       dragMode = null;
     }
 
@@ -290,7 +355,6 @@
     }, ms);
   }
 
-  // 全局键盘快捷键（Esc 关闭顶层窗口，Ctrl/Cmd+S 保存当前记事本）
   window.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
       let activeEntry = null;
@@ -338,6 +402,7 @@
     closeAll,
     cascadeAll,
     setActive,
+    shakeWindow,
     showToast,
     isOpen: (id) => openMap.has(id)
   };

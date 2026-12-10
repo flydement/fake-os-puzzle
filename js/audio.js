@@ -7,7 +7,6 @@
   let muted = false;
   let masterVol = 0.65;
 
-  // ChronoAmp 合成器状态
   const TRACKS = [
     {
       id: "eve99",
@@ -71,6 +70,22 @@
     o.stop(t0 + dur + 0.01);
   }
 
+  function playModemHandshake() {
+    if (muted) return;
+    // 复古 56K 拨号 DTMF + 载波握手音效
+    const dtmf = [697, 770, 852, 941, 1209, 1336];
+    dtmf.forEach((f, i) => {
+      tone(f, 0.09, "sine", 0.04, i * 0.11);
+      tone(f + 512, 0.09, "sine", 0.03, i * 0.11);
+    });
+    // 载波哨音与噪声交替
+    tone(2100, 0.35, "sine", 0.04, 0.72);
+    tone(1450, 0.18, "sawtooth", 0.032, 1.12);
+    tone(1820, 0.22, "square", 0.025, 1.32);
+    tone(980, 0.16, "sawtooth", 0.03, 1.56);
+    tone(1280, 0.25, "triangle", 0.04, 1.75);
+  }
+
   function playSfx(kind) {
     if (muted) return;
     try {
@@ -112,6 +127,16 @@
           break;
         case "key":
           tone(460 + Math.random() * 90, 0.025, "square", 0.015);
+          break;
+        case "modem":
+          playModemHandshake();
+          break;
+        case "tick":
+          tone(1040, 0.04, "sine", 0.035);
+          break;
+        case "firework":
+          tone(220 + Math.random() * 240, 0.09, "sawtooth", 0.025);
+          tone(880 + Math.random() * 440, 0.12, "triangle", 0.02, 0.05);
           break;
         default:
           tone(620, 0.05, "square", 0.03);

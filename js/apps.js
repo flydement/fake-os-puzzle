@@ -31,12 +31,13 @@
   function openExplorer(path) {
     if (path) explorerPath = path;
     const state = NS.store.get();
+    let keyword = "";
 
     NS.wm.createWindow({
       id: "explorer",
       title: "📁 文件管理器 - " + explorerPath,
-      width: 520,
-      height: 390,
+      width: 550,
+      height: 410,
       builder(body, win, entry) {
         entry.setTitle("📁 文件管理器 - " + explorerPath);
         body.innerHTML = "";
@@ -62,6 +63,11 @@
         addr.className = "win-address";
         addr.textContent = explorerPath;
 
+        const searchInp = document.createElement("input");
+        searchInp.type = "search";
+        searchInp.placeholder = "过滤文件名...";
+        searchInp.style.cssText = "width:110px;padding:3px 6px;font-size:12px;border:1px solid #808080;";
+
         const chkLabel = document.createElement("label");
         chkLabel.style.cssText = "font-size:12px;display:inline-flex;align-items:center;gap:4px;cursor:pointer;";
         chkLabel.innerHTML = `<input type="checkbox" ${state.showHidden ? "checked" : ""}/> 显示隐藏文件`;
@@ -72,119 +78,140 @@
           openExplorer(explorerPath);
         });
 
-        toolbar.append(btnUp, btnHome, addr, chkLabel);
+        toolbar.append(btnUp, btnHome, addr, searchInp, chkLabel);
         body.appendChild(toolbar);
 
         // 文件列表
         const listWrap = document.createElement("div");
         listWrap.style.cssText = "display:flex;flex-direction:column;gap:6px;flex:1;overflow-y:auto;";
-        const items = NS.store.listDir(explorerPath);
-
-        items.forEach((it) => {
-          const row = document.createElement("div");
-          row.className = "file-row";
-
-          const meta = document.createElement("div");
-          meta.className = "file-meta";
-
-          const icon =
-            it.type === "dir" ? "📂" :
-            it.type === "config" ? "⚙️" :
-            it.type === "photo" ? "🖼️" :
-            it.type === "secret_dat" ? "🔒" :
-            it.type === "secret_txt" ? "📄" :
-            it.type === "secret_bonus" ? "✨" : "📝";
-
-          const nameLine = document.createElement("div");
-          nameLine.className = "file-name";
-          nameLine.textContent = `${icon} ${it.name}`;
-          if (it.hidden) {
-            const tag = document.createElement("span");
-            tag.className = "tag-pill hidden-tag";
-            tag.style.marginLeft = "6px";
-            tag.textContent = "隐藏";
-            nameLine.appendChild(tag);
-          }
-
-          const sub = document.createElement("div");
-          sub.className = "file-sub";
-          sub.textContent = it.desc || "";
-          meta.append(nameLine, sub);
-
-          const actions = document.createElement("div");
-          actions.className = "file-actions";
-
-          const addBtn = (label, fn, cls) => {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = "win-btn" + (cls ? " " + cls : "");
-            b.textContent = label;
-            b.addEventListener("click", fn);
-            actions.appendChild(b);
-          };
-
-          if (it.type === "dir") {
-            addBtn("打开文件夹", () => openExplorer(it.path));
-          } else if (it.type === "config") {
-            addBtn("用记事本编辑", () => openConfigEditor());
-          } else if (it.type === "note") {
-            addBtn("阅读", () => openNoteWindow(it.name, it.content));
-          } else if (it.type === "photo") {
-            addBtn("查看像素图", () => openPhotos(it.photoId));
-          } else if (it.type === "secret_dat") {
-            addBtn("重命名为 .txt", () => {
-              state.renamedClue = true;
-              NS.store.save();
-              NS.audio.playSfx("ding");
-              NS.bus.emit("toast", {
-                title: "📄 文件扩展名已修改",
-                body: ".secret_2000.dat 已成功重命名为 .secret_2000.txt！"
-              });
-              NS.bus.emit("state:change");
-              openExplorer(explorerPath);
-            }, "primary");
-          } else if (it.type === "secret_txt") {
-            addBtn("打开日记", () => {
-              if (state.year < 2000) {
-                NS.audio.playSfx("error");
-                openNoteWindow(
-                  "时间锁拦截",
-                  `⛔ 无法打开 .secret_2000.txt\n\n该档案绑定了「千禧年时间锁」：当前系统年份为 ${state.year} 年。\n请点击右下角任务栏时钟，把系统日期调整至 2000 年 1 月 1 日或之后再来打开！`
-                );
-              } else {
-                if (!state.timeUnlocked) {
-                  state.timeUnlocked = true;
-                  NS.store.save();
-                  NS.store.unlockAchievement("y2k_witness");
-                  NS.bus.emit("state:change");
-                }
-                openNoteWindow(
-                  ".secret_2000.txt（已解除时间锁）",
-                  "🎉 欢迎来到新世纪！千禧年时间锁已解除。\n\n" +
-                  "这是我留给解密者的核心笔记：\n" +
-                  "1. 最终解密密钥藏在陈默发来的邮件与「像素相册 · 1999跨年天台.bmp」的霓虹灯牌上。\n" +
-                  "2. 解密《最终计划.locked》前，必须在 C:\\System\\config.ini 中把 debug_mode 改为 true 并保存。\n" +
-                  "3. 别忘了打开「任务管理器」结束占满 CPU 的 lock_guard.exe，或者直接在终端里用 kill 命令干掉它。\n" +
-                  "4. 一切就绪后，在命令行终端输入：decode <4位密钥>"
-                );
-                openExplorer(explorerPath);
-              }
-            }, "primary");
-          } else if (it.type === "secret_bonus") {
-            addBtn("阅读彩蛋信", () => openBonusLetter(), "primary");
-          }
-
-          row.append(meta, actions);
-          listWrap.appendChild(row);
-        });
-
-        body.appendChild(listWrap);
-
-        // 状态栏
         const status = document.createElement("div");
         status.className = "win-statusbar";
-        status.innerHTML = `<span>${items.length} 个对象</span><span>${state.showHidden ? "已显示隐藏项目" : "隐藏项目已折叠"}</span>`;
-        body.appendChild(status);
+
+        function renderList() {
+          listWrap.innerHTML = "";
+          const allItems = NS.store.listDir(explorerPath);
+          const q = keyword.trim().toLowerCase();
+          const items = q
+            ? allItems.filter((it) => it.name.toLowerCase().includes(q) || (it.desc || "").toLowerCase().includes(q))
+            : allItems;
+
+          if (items.length === 0) {
+            listWrap.innerHTML = `<div class="sunken-panel" style="color:var(--ink-muted);text-align:center;">未找到匹配「${keyword}」的文件。</div>`;
+          }
+
+          items.forEach((it) => {
+            const row = document.createElement("div");
+            row.className = "file-row";
+
+            const meta = document.createElement("div");
+            meta.className = "file-meta";
+
+            const icon =
+              it.type === "dir" ? "📂" :
+              it.type === "config" ? "⚙️" :
+              it.type === "photo" ? "🖼️" :
+              it.type === "secret_dat" ? "🔒" :
+              it.type === "secret_txt" ? "📄" :
+              it.type === "secret_bonus" ? "✨" : "📝";
+
+            const nameLine = document.createElement("div");
+            nameLine.className = "file-name";
+            nameLine.textContent = `${icon} ${it.name}`;
+            if (it.hidden) {
+              const tag = document.createElement("span");
+              tag.className = "tag-pill hidden-tag";
+              tag.style.marginLeft = "6px";
+              tag.textContent = "隐藏";
+              nameLine.appendChild(tag);
+            }
+
+            const sub = document.createElement("div");
+            sub.className = "file-sub";
+            sub.textContent = it.desc || "";
+            meta.append(nameLine, sub);
+
+            const actions = document.createElement("div");
+            actions.className = "file-actions";
+
+            const addBtn = (label, fn, cls) => {
+              const b = document.createElement("button");
+              b.type = "button";
+              b.className = "win-btn" + (cls ? " " + cls : "");
+              b.textContent = label;
+              b.addEventListener("click", fn);
+              actions.appendChild(b);
+            };
+
+            if (it.type === "dir") {
+              addBtn("打开文件夹", () => openExplorer(it.path));
+            } else if (it.type === "config") {
+              addBtn("用记事本编辑", () => openConfigEditor());
+            } else if (it.type === "note") {
+              addBtn("阅读", () => openNoteWindow(it.name, it.content));
+            } else if (it.type === "photo") {
+              addBtn("查看像素图", () => openPhotos(it.photoId));
+            } else if (it.type === "secret_dat") {
+              addBtn("重命名为 .txt", () => {
+                state.renamedClue = true;
+                NS.store.save();
+                NS.audio.playSfx("ding");
+                NS.bus.emit("toast", {
+                  title: "📄 文件扩展名已修改",
+                  body: ".secret_2000.dat 已成功重命名为 .secret_2000.txt！"
+                });
+                NS.bus.emit("state:change");
+                openExplorer(explorerPath);
+              }, "primary");
+            } else if (it.type === "secret_txt") {
+              addBtn("打开日记", () => {
+                if (state.year < 2000) {
+                  NS.audio.playSfx("error");
+                  NS.wm.shakeWindow("explorer");
+                  openNoteWindow(
+                    "时间锁拦截",
+                    `⛔ 无法打开 .secret_2000.txt\n\n该档案绑定了「千禧年时间锁」：当前系统年份为 ${state.year} 年。\n请点击右下角任务栏时钟，把系统日期调整至 2000 年 1 月 1 日或之后再来打开！`
+                  );
+                } else {
+                  if (!state.timeUnlocked) {
+                    state.timeUnlocked = true;
+                    NS.store.save();
+                    NS.store.unlockAchievement("y2k_witness");
+                    NS.bus.emit("state:change");
+                  }
+                  openNoteWindow(
+                    ".secret_2000.txt（已解除时间锁）",
+                    "🎉 欢迎来到新世纪！千禧年时间锁已解除。\n\n" +
+                    "这是我留给解密者的核心笔记：\n" +
+                    "1. 最终解密密钥藏在陈默发来的邮件与「像素相册 · 1999跨年天台.bmp」的霓虹灯牌上。\n" +
+                    "2. 解密《最终计划.locked》前，必须在 C:\\System\\config.ini 中把 debug_mode 改为 true 并保存。\n" +
+                    "3. 别忘了打开「任务管理器」结束占满 CPU 的 lock_guard.exe，或者直接在终端里用 kill 命令干掉它。\n" +
+                    "4. 一切就绪后，在命令行终端输入：decode <4位密钥>"
+                  );
+                  openExplorer(explorerPath);
+                }
+              }, "primary");
+            } else if (it.type === "secret_bonus") {
+              addBtn("阅读彩蛋信", () => openBonusLetter(), "primary");
+            }
+
+            if (it.hexTarget && NS.extra) {
+              addBtn("🔍 Hex 检视", () => NS.extra.openHexViewer(it.name));
+            }
+
+            row.append(meta, actions);
+            listWrap.appendChild(row);
+          });
+
+          status.innerHTML = `<span>${items.length} / ${allItems.length} 个对象</span><span>${state.showHidden ? "已显示隐藏项目" : "隐藏项目已折叠"}</span>`;
+        }
+
+        searchInp.addEventListener("input", () => {
+          keyword = searchInp.value;
+          renderList();
+        });
+
+        body.append(listWrap, status);
+        renderList();
       }
     });
   }
@@ -460,12 +487,20 @@
       { id: "desk", name: "工作台快照.bmp", caption: "林远的旧 CRT 电脑桌：屏幕上是配置记录，显示器旁还贴着一张写着「1999-LIN」的小黄便签。" },
       { id: "fireworks", name: "千禧烟花.bmp", caption: state.year >= 2000 ? "跨越千禧年！2000 年零点的电子烟花已完整显影。" : "胶片尚未显影：似乎需要系统时间进入 2000 年。" }
     ];
+    (state.savedPaintings || []).forEach((p, idx) => {
+      photos.push({
+        id: "custom_" + idx,
+        name: p.name,
+        caption: `你在 ChronoPaint 99 中绘制并保存的作品（${p.date || "1999"}）。`,
+        dataUrl: p.dataUrl
+      });
+    });
     let currentId = initialId || "rooftop";
 
     NS.wm.createWindow({
       id: "photos",
       title: "🖼️ 像素相册 — ChronoView 99",
-      width: 470,
+      width: 480,
       builder(body) {
         function render() {
           body.innerHTML = "";
@@ -495,7 +530,16 @@
           canvas.className = "photo-canvas";
           canvas.width = 400;
           canvas.height = 240;
-          drawPixelArt(canvas, cur.id, NS.store.get().year);
+          if (cur.dataUrl) {
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const img = new Image();
+            img.onload = () => ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            img.src = cur.dataUrl;
+          } else {
+            drawPixelArt(canvas, cur.id, NS.store.get().year);
+          }
 
           const cap = document.createElement("div");
           cap.className = "photo-caption";
@@ -639,6 +683,7 @@
     state.y2kTriggered = true;
     NS.store.save();
     NS.audio.playSfx("y2k");
+    if (NS.extra) NS.extra.launchFireworks(4200);
     const flash = document.getElementById("y2kFlash");
     if (flash) {
       flash.classList.remove("hidden");
@@ -655,7 +700,7 @@
     NS.wm.createWindow({
       id: "clock",
       title: "🕒 日期与时间属性",
-      width: 400,
+      width: 430,
       builder(body) {
         body.innerHTML = `
           <div class="clock-layout">
@@ -669,6 +714,7 @@
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button class="win-btn" id="btnJump2000" type="button">⏩ 拨至 2000-01-01</button>
+                <button class="win-btn" id="btnCountdown2000" type="button">⏱️ 10秒跨年倒计时</button>
                 <button class="win-btn primary" id="btnApplyTime" type="button">应用时间</button>
               </div>
             </div>
@@ -682,6 +728,7 @@
           state.year = Math.max(1995, Math.min(2099, Number(y) || 1999));
           state.month = Math.max(1, Math.min(12, Number(m) || 1));
           state.day = Math.max(1, Math.min(31, Number(d) || 1));
+          state.second = 0;
           if (state.year >= 2000) {
             if (prevYear < 2000) {
               state.hour = 0;
@@ -701,6 +748,10 @@
         };
 
         body.querySelector("#btnJump2000").addEventListener("click", () => apply(2000, 1, 1));
+        body.querySelector("#btnCountdown2000").addEventListener("click", () => {
+          NS.wm.closeWindow("clock");
+          if (NS.extra) NS.extra.startY2KCountdown();
+        });
         body.querySelector("#btnApplyTime").addEventListener("click", () => {
           apply(
             body.querySelector("#inpYear").value,
@@ -874,21 +925,21 @@
 
   // ===================== 8. 命令行终端 ChronoTerm =====================
   function openTerminal() {
-    const COMMANDS = ["help", "ls", "ls -a", "cat", "ps", "kill lock_guard.exe", "date", "status", "whoami", "matrix", "clear", "decode 2000"];
+    const COMMANDS = ["help", "ls", "ls -a", "cat", "ps", "kill lock_guard.exe", "date", "status", "whoami", "matrix", "clear", "decode 2000", "dial", "bbs", "hex secret", "paint", "countdown", "neofetch"];
 
     NS.wm.createWindow({
       id: "terminal",
       title: "💻 ChronoTerm — C:\\>",
-      width: 520,
-      height: 380,
+      width: 540,
+      height: 390,
       builder(body) {
         body.innerHTML = `
-          <div class="term-box" id="termOut">ChronoOS 99 Terminal [Version 2.00-Y2K]
+          <div class="term-box" id="termOut">ChronoOS 99 Terminal [Version 2.10-Y2K]
 输入 help 查看指令，支持 ↑↓ 历史记录与 Tab 自动补全。
 </div>
           <div class="term-input-row">
             <span class="term-prompt">C:\\&gt;</span>
-            <input type="text" id="termIn" autocomplete="off" placeholder="输入 help、ps、status 或 decode 2000" />
+            <input type="text" id="termIn" autocomplete="off" placeholder="输入 help、status、hex secret 或 decode 2000" />
             <button class="win-btn" id="termRun" type="button">执行</button>
           </div>
         `;
@@ -920,16 +971,38 @@
               "常用命令：\n" +
               "  ls / ls -a          列出目录文件（-a 显示隐藏文件）\n" +
               "  cat <文件名>         阅读文本或配置文件（如 boot.log / config.ini）\n" +
-              "  ps                  查看运行中进程\n" +
-              "  kill <进程名|PID>    终止指定进程（如 kill lock_guard.exe）\n" +
-              "  date / status       查看当前系统日期与解密前置状态\n" +
+              "  hex secret          以十六进制逆向检视 .secret_2000 档案\n" +
+              "  ps / kill <进程>     查看或终止运行中进程（如 kill lock_guard.exe）\n" +
+              "  date / status       查看当前系统日期、主线与第二章进度\n" +
               "  decode <密钥>        执行最终解密（或隐藏彩蛋指令）\n" +
-              "  whoami / matrix / clear\n"
+              "  dial / bbs / paint / countdown / neofetch / matrix / clear\n"
             );
           } else if (low === "clear" || low === "cls") {
-            out.textContent = "ChronoOS 99 Terminal [Version 2.00-Y2K]\n";
+            out.textContent = "ChronoOS 99 Terminal [Version 2.10-Y2K]\n";
           } else if (low === "whoami") {
             append("ChronoOS\\LinYuan (Guest Time-Traveler)\n");
+          } else if (low === "neofetch") {
+            append(
+              "  ╔══════════════╗  OS: ChronoOS 99 Build 1999.12.31\n" +
+              "  ║ CHRONO OS 99 ║  CPU: Pentium III 500MHz\n" +
+              "  ║  [  Y2K  ]   ║  MEM: 64MB SDRAM | MODEM: 56K V.90\n" +
+              `  ╚══════════════╝  NET: ${state.dialConnected ? "ONLINE (16300)" : "OFFLINE"} | ACH: ${state.achievements.length}/${NS.store.ACHIEVEMENTS.length}\n`
+            );
+          } else if (low === "dial") {
+            append("[启动] 正在打开 56K 拨号网络…\n");
+            if (NS.extra) NS.extra.openDialer();
+          } else if (low === "bbs") {
+            append("[启动] 正在连接星火 BBS 社区…\n");
+            if (NS.extra) NS.extra.openBBS();
+          } else if (low === "paint") {
+            append("[启动] 正在打开 ChronoPaint 99 画图板…\n");
+            if (NS.extra) NS.extra.openPaint();
+          } else if (low === "countdown") {
+            append("[启动] 正在进入 10 秒千禧年跨年倒计时…\n");
+            if (NS.extra) NS.extra.startY2KCountdown();
+          } else if (low === "hex" || low.startsWith("hex ")) {
+            append("[Hex] 正在打开 .secret_2000 十六进制查看器…\n");
+            if (NS.extra) NS.extra.openHexViewer(state.renamedClue ? ".secret_2000.txt" : ".secret_2000.dat");
           } else if (low === "date") {
             append(`当前系统日期：${state.year}-${String(state.month).padStart(2, "0")}-${String(state.day).padStart(2, "0")} ${String(state.hour).padStart(2, "0")}:${String(state.minute).padStart(2, "0")}\n`);
           } else if (low === "ls" || low === "dir" || low === "ls -a") {
@@ -944,9 +1017,9 @@
             if (target.includes("config")) {
               append(state.configText + "\n");
             } else if (target.includes("boot")) {
-              append("[1999-12-31 23:55:02] Started lock_guard.exe (PID 1999)\n[1999-12-31 23:55:03] Tip: 终端还藏着彩蛋指令 `decode 1999-lin`。\n");
+              append("[1999-12-31 23:55:02] Started lock_guard.exe (PID 1999)\n[1999-12-31 23:55:03] Tip: 终端还藏着彩蛋指令 `decode 1999-lin`，拨号接入号为 16300。\n");
             } else if (target.includes("secret")) {
-              if (!state.renamedClue) append("[错误] .secret_2000.dat 为二进制封装，请先在文件管理器改后缀为 .txt。\n");
+              if (!state.renamedClue) append("[错误] .secret_2000.dat 为二进制封装，请先在文件管理器改后缀为 .txt，或输入 `hex secret` 查看字节。\n");
               else if (state.year < 2000) append("[错误] 千禧年时间锁拦截：系统年份早于 2000。\n");
               else {
                 state.timeUnlocked = true;
@@ -985,7 +1058,8 @@
               `年份: ${state.year} (${state.year >= 2000 ? "OK" : "需>=2000"})\n` +
               `debug_mode: ${state.debugEnabled ? "true (OK)" : "false"}\n` +
               `lock_guard.exe: ${state.lockerKilled ? "已终止 (OK)" : "运行中 (阻断)"}\n` +
-              `解谜进度: ${NS.store.countSteps()} / ${NS.store.STEPS.length}\n`
+              `56K 拨号网络: ${state.dialConnected ? "已连接 (16300)" : "离线"}\n` +
+              `第一章进度: ${NS.store.countSteps()} / ${NS.store.STEPS.length} | 第二章进度: ${NS.store.countCh2Steps()} / ${NS.store.CH2_STEPS.length}\n`
             );
           } else if (low === "matrix") {
             append("01000011 01101000 01110010 01101111 01101110 01101111 00111001 00111001\nWake up, Lin... The year 2000 has you.\n");
@@ -1001,12 +1075,15 @@
               append("[提示] 请提供 4 位密钥：decode <密钥>（线索在邮件与像素相册里）。\n");
             } else if (state.year < 2000) {
               NS.audio.playSfx("error");
+              NS.wm.shakeWindow("terminal");
               append("[错误] 系统年份早于 2000 年，时间校验未通过。\n");
             } else if (!state.debugEnabled) {
               NS.audio.playSfx("error");
+              NS.wm.shakeWindow("terminal");
               append("[错误] 权限不足：请先在 C:\\System\\config.ini 中设置 debug_mode=true。\n");
             } else if (!state.lockerKilled) {
               NS.audio.playSfx("error");
+              NS.wm.shakeWindow("terminal");
               append("[错误] 最终计划.locked 正被 lock_guard.exe 占用，请先执行 kill lock_guard.exe 或在任务管理器结束它。\n");
             } else {
               state.decoded = true;
@@ -1015,6 +1092,7 @@
               if (!state.completedAt) state.completedAt = Date.now();
               NS.store.save();
               NS.store.unlockAchievement("final_plan");
+              if (NS.extra) NS.extra.launchFireworks(3200);
               NS.bus.emit("state:change");
               append("[成功] 校验全部通过！《最终计划.locked》已解密为《最终计划.txt》…\n");
               openFinalSecret();
@@ -1280,7 +1358,7 @@
     NS.wm.createWindow({
       id: "control",
       title: "🎨 控制面板 — 显示与声音",
-      width: 420,
+      width: 430,
       builder(body) {
         function render() {
           body.innerHTML = `
@@ -1301,6 +1379,9 @@
                 系统音效音量
                 <input type="range" id="rngVol" min="0" max="1" step="0.05" value="${NS.audio.getVolume()}">
               </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;padding-top:4px;border-top:1px solid #cbd5e1;">
+                <button class="win-btn" id="btnLaunchSaver" type="button">✨ 启动 3D 星空屏保</button>
+              </div>
             </div>
           `;
 
@@ -1354,6 +1435,9 @@
           body.querySelector("#rngVol").addEventListener("input", (e) => {
             NS.audio.setVolume(e.target.value);
           });
+          body.querySelector("#btnLaunchSaver").addEventListener("click", () => {
+            if (NS.extra) NS.extra.startScreensaver();
+          });
         }
         render();
       }
@@ -1366,18 +1450,18 @@
     NS.wm.createWindow({
       id: "achievements",
       title: "🏆 调查进度与成就墙",
-      width: 500,
-      height: 410,
+      width: 520,
+      height: 440,
       builder(body) {
         body.innerHTML = "";
         const summary = document.createElement("div");
         summary.className = "sunken-panel";
-        summary.innerHTML = `<strong>主线进度：</strong>${NS.store.countSteps()} / ${NS.store.STEPS.length} &nbsp;|&nbsp; <strong>成就：</strong>${state.achievements.length} / ${NS.store.ACHIEVEMENTS.length} &nbsp;|&nbsp; <strong>调查耗时：</strong>${NS.store.getElapsedString()}`;
+        summary.innerHTML = `<strong>第一章：</strong>${NS.store.countSteps()}/${NS.store.STEPS.length} &nbsp;|&nbsp; <strong>第二章：</strong>${NS.store.countCh2Steps()}/${NS.store.CH2_STEPS.length} &nbsp;|&nbsp; <strong>成就：</strong>${state.achievements.length}/${NS.store.ACHIEVEMENTS.length} &nbsp;|&nbsp; <strong>耗时：</strong>${NS.store.getElapsedString()}`;
         body.appendChild(summary);
 
         const stepTitle = document.createElement("div");
         stepTitle.style.fontWeight = "700";
-        stepTitle.textContent = "📋 7 层系统锁清单";
+        stepTitle.textContent = "📋 第一章：7 层系统锁清单";
         body.appendChild(stepTitle);
 
         NS.store.STEPS.forEach((s) => {
@@ -1388,9 +1472,22 @@
           body.appendChild(item);
         });
 
+        const ch2Title = document.createElement("div");
+        ch2Title.style.cssText = "font-weight:700;margin-top:6px;";
+        ch2Title.textContent = "🌐 第二章：千禧连线（3 步）";
+        body.appendChild(ch2Title);
+
+        NS.store.CH2_STEPS.forEach((s) => {
+          const done = !!state[s.key];
+          const item = document.createElement("div");
+          item.className = "checklist-item" + (done ? " done" : "");
+          item.innerHTML = `<span>${done ? "✅" : "⬜"}</span><span>${s.label}</span>`;
+          body.appendChild(item);
+        });
+
         const achTitle = document.createElement("div");
         achTitle.style.cssText = "font-weight:700;margin-top:6px;";
-        achTitle.textContent = "🏅 徽章收藏";
+        achTitle.textContent = `🏅 徽章收藏 (${state.achievements.length} / ${NS.store.ACHIEVEMENTS.length})`;
         body.appendChild(achTitle);
 
         const grid = document.createElement("div");
@@ -1417,7 +1514,7 @@
   function openHintAssistant() {
     const state = NS.store.get();
     let stepKey = "done";
-    let hints = ["你已经完成全部 7 步主线！还可以尝试在终端探索隐藏彩蛋（线索在林夏的邮件、工作台照片与 C:\\System\\boot.log）。"];
+    let hints = ["🎉 你已经完成了第一章与第二章「千禧连线」全部主线！还可以试试终端隐藏彩蛋 `decode 1999-lin`、扫雷 99 与 ChronoPaint 99 像素画图板。"];
 
     if (!state.memoRestored) {
       stepKey = "step1";
@@ -1438,7 +1535,7 @@
       hints = [
         "【轻提示】.secret_2000.txt 似乎对当前年份（1999）不太满意。",
         "【明确方向】点击右下角任务栏的时钟，把系统年份拨到 2000 年或以后。",
-        "【直接步骤】点击右下角时钟 → 点「拨至 2000-01-01」→ 回文件管理器打开 .secret_2000.txt。"
+        "【直接步骤】点击右下角时钟 → 点「拨至 2000-01-01」（或体验 10 秒倒计时）→ 回文件管理器打开 .secret_2000.txt。"
       ];
     } else if (!state.clueFound) {
       stepKey = "step4";
@@ -1468,6 +1565,27 @@
         "【明确方向】打开「命令行终端」，使用 decode 加上你找到的 4 位千禧密钥。",
         "【直接步骤】在命令行终端输入：decode 2000 并按下回车！"
       ];
+    } else if (!state.dialConnected) {
+      stepKey = "ch2_1";
+      hints = [
+        "【第二章 · 轻提示】单机主线已通关！想连上 1999 年的星火 BBS，得先用桌面的 56K 调制解调器拨号上网。",
+        "【第二章 · 明确方向】打开「拨号上网 56K」，输入接入号（线索在 boot.log 里）。",
+        "【第二章 · 直接步骤】打开「拨号上网 56K」，输入 16300 并点击「拨号连接」。"
+      ];
+    } else if (!state.hexInspected) {
+      stepKey = "ch2_2";
+      hints = [
+        "【第二章 · 轻提示】星火 BBS 的「私密归档区」需要 6 位口令，林远在极客互助区说他藏在了隐藏文件的十六进制字节里。",
+        "【第二章 · 明确方向】在文件管理器显示隐藏文件后，对 .secret_2000 点击「Hex 检视」，或在终端输入 hex secret。",
+        "【第二章 · 直接步骤】打开「Hex 十六进制查看器」，在 0x0030 偏移处可以看到暗码 STAR99。"
+      ];
+    } else if (!state.bbsVaultUnlocked) {
+      stepKey = "ch2_3";
+      hints = [
+        "【第二章 · 轻提示】已经拿到 6 位暗码了，回到星火 BBS 的私密归档区试试吧！",
+        "【第二章 · 明确方向】打开「星火 BBS」→ 切换到「🔐 私密归档区」标签页。",
+        "【第二章 · 直接步骤】在星火 BBS 私密归档区输入口令 STAR99 并点击「解锁归档」！"
+      ];
     }
 
     let lv = state.hintLevel[stepKey] || 0;
@@ -1475,7 +1593,7 @@
     NS.wm.createWindow({
       id: "hint",
       title: "💡 智能提示便签",
-      width: 420,
+      width: 430,
       builder(body) {
         function render() {
           body.innerHTML = "";
@@ -1573,6 +1691,7 @@
     openFinalSecret,
     openBonusLetter,
     openWelcome,
-    openNoteWindow
+    openNoteWindow,
+    triggerY2KCelebration
   };
 })();

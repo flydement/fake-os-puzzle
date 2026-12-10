@@ -35,6 +35,10 @@
   <div class="desktop" id="desktop">
     <!-- 装饰性像素星空/晚霞背景层 -->
     <canvas class="desktop-bg-canvas" id="desktopBgCanvas" aria-hidden="true"></canvas>
+    <!-- 跨年烟花粒子层 -->
+    <canvas class="fx-canvas hidden" id="fireworksCanvas" aria-hidden="true"></canvas>
+    <!-- 窗口贴边吸附预览层 -->
+    <div class="snap-preview hidden" id="snapPreview" aria-hidden="true"></div>
     <!-- CRT 扫描线覆盖层 -->
     <div class="crt-overlay" id="crtOverlay" aria-hidden="true"></div>
 
@@ -48,11 +52,14 @@
     <div class="context-menu hidden" id="contextMenu" role="menu">
       <button class="ctx-item" data-ctx="refresh" type="button">🔄 刷新桌面</button>
       <button class="ctx-item" data-ctx="arrange" type="button">📐 整理窗口层叠</button>
+      <button class="ctx-item" data-ctx="sticky" type="button">🗒️ 新建调查便签</button>
       <div class="ctx-sep"></div>
       <button class="ctx-item" data-ctx="terminal" type="button">💻 在此处打开终端</button>
       <button class="ctx-item" data-ctx="explorer" type="button">📁 打开文件管理器</button>
+      <button class="ctx-item" data-ctx="dialer" type="button">📞 拨号网络 56K</button>
       <div class="ctx-sep"></div>
       <button class="ctx-item" data-ctx="crt" type="button">📺 切换 CRT 扫描线</button>
+      <button class="ctx-item" data-ctx="screensaver" type="button">✨ 启动星空屏保</button>
       <button class="ctx-item" data-ctx="control" type="button">🎨 个性化与显示属性</button>
     </div>
 
@@ -65,6 +72,12 @@
         <div class="y2k-year">2000</div>
         <div class="y2k-sub">MILLENNIUM ROLLOVER COMPLETE · 千禧年时间锁已松动</div>
       </div>
+    </div>
+
+    <!-- 3D 星空屏保覆盖层 -->
+    <div class="screensaver-overlay hidden" id="screensaverOverlay" role="dialog" aria-label="复古星空屏保">
+      <canvas id="screensaverCanvas"></canvas>
+      <div class="screensaver-hint">ChronoOS 99 星空屏保 · 移动鼠标或按任意键返回桌面</div>
     </div>
 
     <!-- 底部任务栏 -->
@@ -80,6 +93,7 @@
       <div class="task-windows" id="taskWindows" role="tablist" aria-label="已打开的窗口"></div>
 
       <div class="taskbar-right">
+        <button class="tray-btn net-indicator" id="btnNetTray" type="button" title="拨号网络状态">📵</button>
         <button class="tray-pill progress-pill" id="btnProgress" type="button" title="查看解谜进度与成就">
           <span class="pill-dot" id="progressDot"></span>
           <span class="pill-label">进度</span>
@@ -106,10 +120,16 @@
         <button class="start-item" data-app="taskmgr" type="button">⚙️ 任务管理器</button>
         <button class="start-item" data-app="recycle" type="button">🗑️ 回收站</button>
         <div class="start-sep"></div>
+        <div class="start-section">千禧连线（第二章）</div>
+        <button class="start-item" data-app="dialer" type="button">📞 拨号上网 56K</button>
+        <button class="start-item" data-app="bbs" type="button">🌐 星火 BBS 社区</button>
+        <div class="start-sep"></div>
         <div class="start-section">附件与娱乐</div>
+        <button class="start-item" data-app="paint" type="button">🎨 ChronoPaint 画图板</button>
+        <button class="start-item" data-app="sticky" type="button">🗒️ 桌面调查便签</button>
         <button class="start-item" data-app="player" type="button">🎵 ChronoAmp 播放器</button>
         <button class="start-item" data-app="minesweeper" type="button">💣 扫雷 99</button>
-        <button class="start-item" data-app="control" type="button">🎨 控制面板 / 显示</button>
+        <button class="start-item" data-app="control" type="button">🎛️ 控制面板 / 屏保</button>
         <button class="start-item" data-app="achievements" type="button">🏆 成就与调查进度</button>
         <button class="start-item" data-app="clock" type="button">🕒 日期与时间属性</button>
         <div class="start-sep"></div>
@@ -123,6 +143,7 @@
   <script src="js/state.js"></script>
   <script src="js/wm.js"></script>
   <script src="js/apps.js"></script>
+  <script src="js/apps_extra.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

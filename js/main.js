@@ -9,6 +9,7 @@
   const progressText = document.getElementById("progressText");
   const progressDot = document.getElementById("progressDot");
   const btnProgress = document.getElementById("btnProgress");
+  const btnNetTray = document.getElementById("btnNetTray");
   const btnClock = document.getElementById("btnClock");
   const btnStart = document.getElementById("btnStart");
   const startMenu = document.getElementById("startMenu");
@@ -29,7 +30,6 @@
   let bootDone = false;
   let bootTimers = [];
 
-  // ===================== 桌面背景动态星空/粒子画布 =====================
   let stars = [];
   function resizeBg() {
     bgCanvas.width = window.innerWidth;
@@ -60,21 +60,28 @@
     requestAnimationFrame(renderBgLoop);
   }
 
-  // ===================== 桌面图标与任务栏同步 =====================
   function updateHUD() {
     const state = NS.store.get();
     if (!state) return;
 
     const done = NS.store.countSteps();
     const total = NS.store.STEPS.length;
-    progressText.textContent = `${done} / ${total}`;
-    progressDot.classList.toggle("done", done >= total);
+    const ch2 = NS.store.countCh2Steps();
+    progressText.textContent = done >= total ? `${done}/${total} · 二章 ${ch2}/3` : `${done} / ${total}`;
+    progressDot.classList.toggle("done", done >= total && ch2 >= 3);
 
     const mm = String(state.month).padStart(2, "0");
     const dd = String(state.day).padStart(2, "0");
     const hh = String(state.hour).padStart(2, "0");
     const mi = String(state.minute).padStart(2, "0");
-    btnClock.textContent = `${state.year}-${mm}-${dd} ${hh}:${mi}`;
+    const ss = state.second ? ":" + String(state.second).padStart(2, "0") : "";
+    btnClock.textContent = `${state.year}-${mm}-${dd} ${hh}:${mi}${ss}`;
+
+    if (btnNetTray) {
+      btnNetTray.textContent = state.dialConnected ? "📶 56K" : "📵";
+      btnNetTray.classList.toggle("online", !!state.dialConnected);
+      btnNetTray.title = state.dialConnected ? "56K 拨号已连接（点击打开拨号器）" : "未连接网络（点击拨号上网）";
+    }
 
     btnMute.textContent = NS.audio.isMuted() ? "🔇" : "🔊";
 
@@ -97,7 +104,11 @@
       { glyph: "💻", label: "命令行终端", fn: () => NS.apps.openTerminal() },
       { glyph: "⚙️", label: "任务管理器", fn: () => NS.apps.openTaskManager() },
       { glyph: "🗑️", label: "回收站", badge: !state.memoRestored ? 1 : 0, fn: () => NS.apps.openRecycleBin() },
+      { glyph: "📞", label: "拨号上网", fn: () => NS.extra.openDialer() },
+      { glyph: "🌐", label: "星火 BBS", pulse: state.dialConnected && !state.bbsVaultUnlocked, fn: () => NS.extra.openBBS() },
+      { glyph: "🎨", label: "画图板 99", fn: () => NS.extra.openPaint() },
       { glyph: "🎵", label: "ChronoAmp", fn: () => NS.apps.openPlayer() },
+      { glyph: "🗒️", label: "调查便签", fn: () => NS.extra.openStickyNote() },
       { glyph: "📝", label: "欢迎留言.txt", fn: () => NS.apps.openWelcome() },
       {
         glyph: state.decoded ? "💌" : "🔐",
@@ -145,7 +156,6 @@
     });
   }
 
-  // ===================== 开机 BIOS 动画 =====================
   function finishBoot() {
     if (bootDone) return;
     bootDone = true;
@@ -161,6 +171,7 @@
     const lines = [
       "ChronoBIOS v4.99 — Memory Test: 65536K OK",
       "Detecting Primary Master ... ChronoDisk 4.3GB [FAT32]",
+      "Detecting COM3 Modem ... 56K V.90 Ready (Dial 16300)",
       "Checking RTC Clock ... 1999-12-31 23:55:00 [Y2K WARNING]",
       "Loading lock_guard.exe (PID 1999) ... ACTIVE",
       "Starting ChronoOS 99 Desktop Environment..."
@@ -169,7 +180,7 @@
     lines.forEach((line, i) => {
       bootTimers.push(setTimeout(() => {
         biosLog.textContent += line + "\n";
-      }, i * 210));
+      }, i * 190));
     });
 
     bootTimers.push(setTimeout(() => {
@@ -177,19 +188,19 @@
       bootSplash.classList.remove("hidden");
       splashBarFill.style.width = "38%";
       splashStatus.textContent = "正在加载桌面图标与任务栏...";
-    }, 1200));
+    }, 1220));
 
     bootTimers.push(setTimeout(() => {
       splashBarFill.style.width = "76%";
-      splashStatus.textContent = "正在恢复本地存档与邮件...";
-    }, 1650));
+      splashStatus.textContent = "正在挂载星火 BBS 模块与本地存档...";
+    }, 1680));
 
     bootTimers.push(setTimeout(() => {
       splashBarFill.style.width = "100%";
       splashStatus.textContent = "准备就绪，欢迎回到 1999。";
     }, 2050));
 
-    bootTimers.push(setTimeout(finishBoot, 2450));
+    bootTimers.push(setTimeout(finishBoot, 2420));
   }
 
   btnSkipBoot.addEventListener("click", finishBoot);
@@ -199,7 +210,6 @@
     }
   });
 
-  // ===================== 事件与交互绑定 =====================
   function launchApp(app) {
     if (app === "explorer") NS.apps.openExplorer();
     else if (app === "mail") NS.apps.openMail();
@@ -207,6 +217,10 @@
     else if (app === "terminal") NS.apps.openTerminal();
     else if (app === "taskmgr") NS.apps.openTaskManager();
     else if (app === "recycle") NS.apps.openRecycleBin();
+    else if (app === "dialer") NS.extra.openDialer();
+    else if (app === "bbs") NS.extra.openBBS();
+    else if (app === "paint") NS.extra.openPaint();
+    else if (app === "sticky") NS.extra.openStickyNote();
     else if (app === "player") NS.apps.openPlayer();
     else if (app === "minesweeper") NS.apps.openMinesweeper();
     else if (app === "control") NS.apps.openControlPanel();
@@ -234,6 +248,7 @@
   btnHint.addEventListener("click", () => NS.apps.openHintAssistant());
   btnProgress.addEventListener("click", () => NS.apps.openAchievements());
   btnMusicMini.addEventListener("click", () => NS.apps.openPlayer());
+  if (btnNetTray) btnNetTray.addEventListener("click", () => NS.extra.openDialer());
 
   btnMute.addEventListener("click", () => {
     NS.audio.setMuted(!NS.audio.isMuted());
@@ -252,12 +267,11 @@
     NS.apps.openWelcome();
   });
 
-  // 桌面右键菜单
   desktop.addEventListener("contextmenu", (e) => {
     if (e.target.closest(".window") || e.target.closest(".taskbar") || e.target.closest(".start-menu")) return;
     e.preventDefault();
-    const x = Math.min(e.clientX, window.innerWidth - 190);
-    const y = Math.min(e.clientY, window.innerHeight - 230);
+    const x = Math.min(e.clientX, window.innerWidth - 195);
+    const y = Math.min(e.clientY, window.innerHeight - 280);
     contextMenu.style.left = x + "px";
     contextMenu.style.top = y + "px";
     contextMenu.classList.remove("hidden");
@@ -272,16 +286,22 @@
         NS.audio.playSfx("click");
       } else if (act === "arrange") {
         NS.wm.cascadeAll();
+      } else if (act === "sticky") {
+        NS.extra.openStickyNote();
       } else if (act === "terminal") {
         NS.apps.openTerminal();
       } else if (act === "explorer") {
         NS.apps.openExplorer();
+      } else if (act === "dialer") {
+        NS.extra.openDialer();
       } else if (act === "crt") {
         const s = NS.store.get();
         s.crt = !s.crt;
         NS.store.applyVisualSettings();
         NS.store.save();
         NS.store.unlockAchievement("retro_style");
+      } else if (act === "screensaver") {
+        NS.extra.startScreensaver();
       } else if (act === "control") {
         NS.apps.openControlPanel();
       }
@@ -299,11 +319,9 @@
     }
   });
 
-  // 监听状态变更
   NS.bus.on("state:change", updateHUD);
   window.addEventListener("resize", resizeBg);
 
-  // 初始化
   NS.store.load(false);
   resizeBg();
   renderBgLoop();
