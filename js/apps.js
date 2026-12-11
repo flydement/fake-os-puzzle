@@ -112,6 +112,7 @@
               it.type === "photo" ? "🖼️" :
               it.type === "secret_dat" ? "🔒" :
               it.type === "secret_txt" ? "📄" :
+              it.type === "secret_capsule" ? "💌" :
               it.type === "secret_bonus" ? "✨" : "📝";
 
             const nameLine = document.createElement("div");
@@ -192,6 +193,8 @@
               }, "primary");
             } else if (it.type === "secret_bonus") {
               addBtn("阅读彩蛋信", () => openBonusLetter(), "primary");
+            } else if (it.type === "secret_capsule") {
+              addBtn("阅读回信", () => NS.extra && NS.extra.openCapsuleLetter(), "primary");
             }
 
             if (it.hexTarget && NS.extra) {
@@ -349,6 +352,24 @@
             <div class="mail-body-text"></div>
           `;
           reader.querySelector(".mail-body-text").textContent = current.body;
+
+          if (current.attachment) {
+            const att = document.createElement("button");
+            att.type = "button";
+            att.className = "mail-attach-card";
+            att.innerHTML = `
+              <span style="font-size:22px;">📦</span>
+              <span style="text-align:left;flex:1;">
+                <strong style="display:block;font-size:12px;">${current.attachment.name}</strong>
+                <span style="font-size:11px;color:var(--ink-muted);">${current.attachment.size} · ${state.capsuleUnlocked ? "已解压 ✅" : "PKZIP 加密附件（点击解压）"}</span>
+              </span>
+              <span class="win-btn primary">打开</span>
+            `;
+            att.addEventListener("click", () => {
+              if (NS.extra) NS.extra.openZipUnpacker(current.attachment.name);
+            });
+            reader.appendChild(att);
+          }
 
           layout.append(listEl, reader);
           body.appendChild(layout);
@@ -925,7 +946,7 @@
 
   // ===================== 8. 命令行终端 ChronoTerm =====================
   function openTerminal() {
-    const COMMANDS = ["help", "ls", "ls -a", "cat", "ps", "kill lock_guard.exe", "date", "status", "whoami", "matrix", "clear", "decode 2000", "dial", "bbs", "hex secret", "paint", "countdown", "neofetch"];
+    const COMMANDS = ["help", "ls", "ls -a", "cat", "ps", "kill lock_guard.exe", "date", "status", "whoami", "matrix", "clear", "decode 2000", "dial", "bbs", "icq", "unzip", "hex secret", "paint", "countdown", "neofetch"];
 
     NS.wm.createWindow({
       id: "terminal",
@@ -934,7 +955,7 @@
       height: 390,
       builder(body) {
         body.innerHTML = `
-          <div class="term-box" id="termOut">ChronoOS 99 Terminal [Version 2.10-Y2K]
+          <div class="term-box" id="termOut">ChronoOS 99 Terminal [Version 3.00-Y2K]
 输入 help 查看指令，支持 ↑↓ 历史记录与 Tab 自动补全。
 </div>
           <div class="term-input-row">
@@ -973,12 +994,12 @@
               "  cat <文件名>         阅读文本或配置文件（如 boot.log / config.ini）\n" +
               "  hex secret          以十六进制逆向检视 .secret_2000 档案\n" +
               "  ps / kill <进程>     查看或终止运行中进程（如 kill lock_guard.exe）\n" +
-              "  date / status       查看当前系统日期、主线与第二章进度\n" +
+              "  date / status       查看当前系统日期与全部三章进度\n" +
               "  decode <密钥>        执行最终解密（或隐藏彩蛋指令）\n" +
-              "  dial / bbs / paint / countdown / neofetch / matrix / clear\n"
+              "  dial / bbs / icq / unzip / paint / countdown / neofetch / clear\n"
             );
           } else if (low === "clear" || low === "cls") {
-            out.textContent = "ChronoOS 99 Terminal [Version 2.10-Y2K]\n";
+            out.textContent = "ChronoOS 99 Terminal [Version 3.00-Y2K]\n";
           } else if (low === "whoami") {
             append("ChronoOS\\LinYuan (Guest Time-Traveler)\n");
           } else if (low === "neofetch") {
@@ -994,6 +1015,12 @@
           } else if (low === "bbs") {
             append("[启动] 正在连接星火 BBS 社区…\n");
             if (NS.extra) NS.extra.openBBS();
+          } else if (low === "icq" || low === "oicq") {
+            append("[启动] 正在打开 ChronoICQ 99 复古即时通讯…\n");
+            if (NS.extra) NS.extra.openICQ();
+          } else if (low === "unzip" || low.startsWith("unzip ")) {
+            append("[WinZip] 正在打开 2000_capsule.zip 解压器…\n");
+            if (NS.extra) NS.extra.openZipUnpacker("2000_capsule.zip");
           } else if (low === "paint") {
             append("[启动] 正在打开 ChronoPaint 99 画图板…\n");
             if (NS.extra) NS.extra.openPaint();
@@ -1011,6 +1038,7 @@
             if (state.memoRestored) list += "  维修备忘录.txt";
             if (showAll) list += state.renamedClue ? "  .secret_2000.txt" : "  .secret_2000.dat";
             if (state.secretDecoded) list += "  致2026年的彩蛋信.txt";
+            if (state.capsuleUnlocked) list += "  致新世纪的回信.txt";
             append(list + "\n");
           } else if (low.startsWith("cat ") || low.startsWith("type ")) {
             const target = cmd.slice(cmd.indexOf(" ") + 1).trim().toLowerCase();
@@ -1059,7 +1087,7 @@
               `debug_mode: ${state.debugEnabled ? "true (OK)" : "false"}\n` +
               `lock_guard.exe: ${state.lockerKilled ? "已终止 (OK)" : "运行中 (阻断)"}\n` +
               `56K 拨号网络: ${state.dialConnected ? "已连接 (16300)" : "离线"}\n` +
-              `第一章进度: ${NS.store.countSteps()} / ${NS.store.STEPS.length} | 第二章进度: ${NS.store.countCh2Steps()} / ${NS.store.CH2_STEPS.length}\n`
+              `一章: ${NS.store.countSteps()}/${NS.store.STEPS.length} | 二章: ${NS.store.countCh2Steps()}/${NS.store.CH2_STEPS.length} | 三章: ${NS.store.countCh3Steps()}/${NS.store.CH3_STEPS.length}\n`
             );
           } else if (low === "matrix") {
             append("01000011 01101000 01110010 01101111 01101110 01101111 00111001 00111001\nWake up, Lin... The year 2000 has you.\n");
@@ -1086,12 +1114,15 @@
               NS.wm.shakeWindow("terminal");
               append("[错误] 最终计划.locked 正被 lock_guard.exe 占用，请先执行 kill lock_guard.exe 或在任务管理器结束它。\n");
             } else {
+              const firstClear = !state.decoded;
               state.decoded = true;
               state.clueFound = true;
               state.timeUnlocked = true;
               if (!state.completedAt) state.completedAt = Date.now();
               NS.store.save();
               NS.store.unlockAchievement("final_plan");
+              if (firstClear) NS.store.recordRun("第一章通关");
+              NS.store.checkGrandMaster();
               if (NS.extra) NS.extra.launchFireworks(3200);
               NS.bus.emit("state:change");
               append("[成功] 校验全部通过！《最终计划.locked》已解密为《最终计划.txt》…\n");
@@ -1445,67 +1476,195 @@
   }
 
   // ===================== 12. 成就与调查进度 =====================
-  function openAchievements() {
-    const state = NS.store.get();
+  function openAchievements(initialTab) {
+    let activeTab = initialTab || "progress";
+
     NS.wm.createWindow({
       id: "achievements",
-      title: "🏆 调查进度与成就墙",
-      width: 520,
-      height: 440,
+      title: "🏆 成就、速通榜与存档管理",
+      width: 560,
+      height: 460,
       builder(body) {
-        body.innerHTML = "";
-        const summary = document.createElement("div");
-        summary.className = "sunken-panel";
-        summary.innerHTML = `<strong>第一章：</strong>${NS.store.countSteps()}/${NS.store.STEPS.length} &nbsp;|&nbsp; <strong>第二章：</strong>${NS.store.countCh2Steps()}/${NS.store.CH2_STEPS.length} &nbsp;|&nbsp; <strong>成就：</strong>${state.achievements.length}/${NS.store.ACHIEVEMENTS.length} &nbsp;|&nbsp; <strong>耗时：</strong>${NS.store.getElapsedString()}`;
-        body.appendChild(summary);
+        function render() {
+          const state = NS.store.get();
+          body.innerHTML = "";
 
-        const stepTitle = document.createElement("div");
-        stepTitle.style.fontWeight = "700";
-        stepTitle.textContent = "📋 第一章：7 层系统锁清单";
-        body.appendChild(stepTitle);
+          const tabs = document.createElement("div");
+          tabs.className = "tab-bar";
+          [
+            { id: "progress", label: "🏆 进度与成就" },
+            { id: "leaderboard", label: "⏱️ 速通排行榜" },
+            { id: "saves", label: "💾 存档导出/导入" }
+          ].forEach((t) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "tab-btn" + (activeTab === t.id ? " active" : "");
+            b.textContent = t.label;
+            b.addEventListener("click", () => {
+              activeTab = t.id;
+              NS.audio.playSfx("click");
+              render();
+            });
+            tabs.appendChild(b);
+          });
+          body.appendChild(tabs);
 
-        NS.store.STEPS.forEach((s) => {
-          const done = !!state[s.key];
-          const item = document.createElement("div");
-          item.className = "checklist-item" + (done ? " done" : "");
-          item.innerHTML = `<span>${done ? "✅" : "⬜"}</span><span>${s.label}</span>`;
-          body.appendChild(item);
-        });
+          if (activeTab === "progress") {
+            const summary = document.createElement("div");
+            summary.className = "sunken-panel";
+            summary.innerHTML = `<strong>总进度：</strong>${NS.store.countTotalSteps()}/${NS.store.getTotalStepCount()} &nbsp;|&nbsp; <strong>成就：</strong>${state.achievements.length}/${NS.store.ACHIEVEMENTS.length} &nbsp;|&nbsp; <strong>耗时：</strong>${NS.store.getElapsedString()}`;
+            body.appendChild(summary);
 
-        const ch2Title = document.createElement("div");
-        ch2Title.style.cssText = "font-weight:700;margin-top:6px;";
-        ch2Title.textContent = "🌐 第二章：千禧连线（3 步）";
-        body.appendChild(ch2Title);
+            const addSection = (title, steps) => {
+              const h = document.createElement("div");
+              h.style.cssText = "font-weight:700;margin-top:4px;";
+              h.textContent = title;
+              body.appendChild(h);
+              steps.forEach((s) => {
+                const done = !!state[s.key];
+                const item = document.createElement("div");
+                item.className = "checklist-item" + (done ? " done" : "");
+                item.innerHTML = `<span>${done ? "✅" : "⬜"}</span><span>${s.label}</span>`;
+                body.appendChild(item);
+              });
+            };
 
-        NS.store.CH2_STEPS.forEach((s) => {
-          const done = !!state[s.key];
-          const item = document.createElement("div");
-          item.className = "checklist-item" + (done ? " done" : "");
-          item.innerHTML = `<span>${done ? "✅" : "⬜"}</span><span>${s.label}</span>`;
-          body.appendChild(item);
-        });
+            addSection("📋 第一章：7 层系统锁", NS.store.STEPS);
+            addSection("🌐 第二章：千禧连线（3 步）", NS.store.CH2_STEPS);
+            addSection("💬 第三章：跨世纪讯号（3 步）", NS.store.CH3_STEPS);
 
-        const achTitle = document.createElement("div");
-        achTitle.style.cssText = "font-weight:700;margin-top:6px;";
-        achTitle.textContent = `🏅 徽章收藏 (${state.achievements.length} / ${NS.store.ACHIEVEMENTS.length})`;
-        body.appendChild(achTitle);
+            const achTitle = document.createElement("div");
+            achTitle.style.cssText = "font-weight:700;margin-top:6px;";
+            achTitle.textContent = `🏅 徽章收藏 (${state.achievements.length} / ${NS.store.ACHIEVEMENTS.length})`;
+            body.appendChild(achTitle);
 
-        const grid = document.createElement("div");
-        grid.className = "ach-grid";
-        NS.store.ACHIEVEMENTS.forEach((a) => {
-          const unlocked = state.achievements.includes(a.id);
-          const card = document.createElement("div");
-          card.className = "ach-card" + (unlocked ? " unlocked" : "");
-          card.innerHTML = `
-            <div class="ach-icon">${unlocked ? a.icon : "❔"}</div>
-            <div>
-              <div class="ach-name">${a.name}</div>
-              <div class="ach-desc">${unlocked ? a.desc : "尚未解锁"}</div>
-            </div>
-          `;
-          grid.appendChild(card);
-        });
-        body.appendChild(grid);
+            const grid = document.createElement("div");
+            grid.className = "ach-grid";
+            NS.store.ACHIEVEMENTS.forEach((a) => {
+              const unlocked = state.achievements.includes(a.id);
+              const card = document.createElement("div");
+              card.className = "ach-card" + (unlocked ? " unlocked" : "");
+              card.innerHTML = `
+                <div class="ach-icon">${unlocked ? a.icon : "❔"}</div>
+                <div>
+                  <div class="ach-name">${a.name}</div>
+                  <div class="ach-desc">${unlocked ? a.desc : "尚未解锁"}</div>
+                </div>
+              `;
+              grid.appendChild(card);
+            });
+            body.appendChild(grid);
+          } else if (activeTab === "leaderboard") {
+            const records = NS.store.getRecords();
+            const wrap = document.createElement("div");
+            wrap.className = "sunken-panel";
+            wrap.style.cssText = "display:flex;flex-direction:column;gap:8px;flex:1;overflow-y:auto;";
+            if (records.length === 0) {
+              wrap.innerHTML = `<div style="color:var(--ink-muted);text-align:center;padding:24px 8px;">暂无速通记录。<br>完成第一章（decode 2000）或全三章通关后将自动登记用时！</div>`;
+            } else {
+              const tbl = document.createElement("table");
+              tbl.className = "lb-table";
+              tbl.innerHTML = `<thead><tr><th>#</th><th>通关类别</th><th>耗时</th><th>成就</th><th>记录时间</th></tr></thead><tbody></tbody>`;
+              const tb = tbl.querySelector("tbody");
+              records.forEach((r, idx) => {
+                const tr = document.createElement("tr");
+                tr.innerHTML = `<td>${idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx + 1}</td><td>${r.category}</td><td><strong>${r.elapsedText}</strong></td><td>${r.achievements}/${NS.store.ACHIEVEMENTS.length}</td><td>${r.date}</td>`;
+                tb.appendChild(tr);
+              });
+              wrap.appendChild(tbl);
+            }
+            body.appendChild(wrap);
+
+            const bar = document.createElement("div");
+            bar.className = "win-statusbar";
+            bar.innerHTML = `<span>榜单独立存储，重置系统档案不会清空记录</span>`;
+            if (records.length > 0) {
+              const clr = document.createElement("button");
+              clr.type = "button";
+              clr.className = "win-btn danger";
+              clr.textContent = "清空榜单";
+              clr.addEventListener("click", () => {
+                NS.store.clearRecords();
+                NS.audio.playSfx("click");
+                render();
+              });
+              bar.appendChild(clr);
+            }
+            body.appendChild(bar);
+          } else {
+            const box = document.createElement("div");
+            box.className = "save-box";
+            box.innerHTML = `
+              <div style="font-weight:700;">📤 导出当前存档</div>
+              <div style="font-size:12px;color:var(--ink-muted);">可复制 Base64 存档码，或直接下载 <code>.json</code> 文件留存备份。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="win-btn primary" id="btnGenSave" type="button">📋 生成并复制存档码</button>
+                <button class="win-btn" id="btnDlSave" type="button">⬇️ 下载 .json 存档</button>
+              </div>
+              <textarea class="notepad-area" id="saveCodeArea" style="min-height:95px;" placeholder="生成的存档码会显示在这里，也可粘贴他人的存档码或 JSON 后点击导入..."></textarea>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                <button class="win-btn primary" id="btnImportSave" type="button">📥 从文本框导入存档</button>
+                <label class="win-btn" style="cursor:pointer;">📂 选择 .json 文件导入<input type="file" id="fileImportSave" accept=".json,.txt" style="display:none;"></label>
+              </div>
+              <div id="saveMsg" style="font-size:12px;"></div>
+            `;
+            const area = box.querySelector("#saveCodeArea");
+            const msg = box.querySelector("#saveMsg");
+
+            box.querySelector("#btnGenSave").addEventListener("click", () => {
+              const code = NS.store.exportSaveCode();
+              area.value = code;
+              area.select();
+              if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(code).catch(() => {}); }
+              NS.store.unlockAchievement("save_archivist");
+              msg.style.color = "var(--ok)";
+              msg.textContent = "✅ 存档码已生成并尝试复制到剪贴板！";
+            });
+
+            box.querySelector("#btnDlSave").addEventListener("click", () => {
+              const payload = JSON.stringify({ v: 3, state: NS.store.get() }, null, 2);
+              const blob = new Blob([payload], { type: "application/json" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "chrono_os_99_save.json";
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+              NS.store.unlockAchievement("save_archivist");
+              msg.style.color = "var(--ok)";
+              msg.textContent = "✅ 已导出 chrono_os_99_save.json！";
+            });
+
+            const doImport = (txt) => {
+              const res = NS.store.importSaveCode(txt);
+              if (res.ok) {
+                NS.audio.playSfx("ding");
+                msg.style.color = "var(--ok)";
+                msg.textContent = "✅ 存档导入成功！所有进度、画作与设置已恢复。";
+                NS.wm.showToast("💾 存档已恢复", "ChronoOS 99 进度已从备份还原！");
+              } else {
+                NS.audio.playSfx("error");
+                NS.wm.shakeWindow("achievements");
+                msg.style.color = "var(--danger)";
+                msg.textContent = "⛔ 导入失败：" + res.error;
+              }
+            };
+
+            box.querySelector("#btnImportSave").addEventListener("click", () => doImport(area.value));
+            box.querySelector("#fileImportSave").addEventListener("change", (e) => {
+              const f = e.target.files && e.target.files[0];
+              if (!f) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                area.value = String(reader.result || "");
+                doImport(area.value);
+              };
+              reader.readAsText(f);
+            });
+            body.appendChild(box);
+          }
+        }
+        render();
       }
     });
   }
@@ -1514,7 +1673,7 @@
   function openHintAssistant() {
     const state = NS.store.get();
     let stepKey = "done";
-    let hints = ["🎉 你已经完成了第一章与第二章「千禧连线」全部主线！还可以试试终端隐藏彩蛋 `decode 1999-lin`、扫雷 99 与 ChronoPaint 99 像素画图板。"];
+    let hints = ["👑 恭喜！你已经完成了全部三章共 13 项调查任务！还可以去终端探索 `decode 1999-lin` 彩蛋、打一局扫雷 99，或在成就窗导出你的通关存档。"];
 
     if (!state.memoRestored) {
       stepKey = "step1";
@@ -1585,6 +1744,27 @@
         "【第二章 · 轻提示】已经拿到 6 位暗码了，回到星火 BBS 的私密归档区试试吧！",
         "【第二章 · 明确方向】打开「星火 BBS」→ 切换到「🔐 私密归档区」标签页。",
         "【第二章 · 直接步骤】在星火 BBS 私密归档区输入口令 STAR99 并点击「解锁归档」！"
+      ];
+    } else if (!state.icqChatted) {
+      stepKey = "ch3_1";
+      hints = [
+        "【第三章 · 轻提示】ChronoMail 收件箱里还有一封带加密附件的邮件，密码算法藏在老式即时通讯软件里。",
+        "【第三章 · 明确方向】打开桌面上的「ChronoICQ 99」，找在线的陈默或星火站长 Bot 聊两句。",
+        "【第三章 · 直接步骤】在「ChronoICQ 99」点选「星火站长 Bot」，发送 `checksum` 即可获得密码算法（1999 + 2000 = 3999）。"
+      ];
+    } else if (!state.mailAttachmentOpened) {
+      stepKey = "ch3_2";
+      hints = [
+        "【第三章 · 轻提示】校验算法已经拿到，去邮箱翻翻那封带加密压缩包附件的邮件吧！",
+        "【第三章 · 明确方向】打开「ChronoMail 邮件」，选中《【加密附件】2000_capsule.zip》。",
+        "【第三章 · 直接步骤】在邮件正文下方点击「📦 2000_capsule.zip」卡片启动 WinZip 99 解压器。"
+      ];
+    } else if (!state.capsuleUnlocked) {
+      stepKey = "ch3_3";
+      hints = [
+        "【第三章 · 轻提示】WinZip 99 正在等待 4 位数字校验密码（旧世纪末年 + 新世纪元年）。",
+        "【第三章 · 明确方向】把 1999 和 2000 相加，得到 4 位数字密码。",
+        "【直接步骤】在 WinZip 99 中输入 3999 并点击「解锁解压」，阅读终章《致新世纪的回信.txt》！"
       ];
     }
 

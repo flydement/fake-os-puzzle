@@ -4,6 +4,7 @@
   const NS = (window.ChronoOS = window.ChronoOS || {});
 
   const STORE_KEY = "chrono_os_99_state_v3";
+  const RECORDS_KEY = "chrono_os_99_records_v1";
 
   const listeners = {};
   NS.bus = {
@@ -17,7 +18,7 @@
     }
   };
 
-  // 14 枚成就定义
+  // 18 枚成就定义
   const ACHIEVEMENTS = [
     { id: "restorer", icon: "🗑️", name: "拾荒者", desc: "从回收站还原了林远的维修备忘录。" },
     { id: "y2k_witness", icon: "🎆", name: "跨年见证者", desc: "把系统时间拨入千禧年（2000年）并解除时间锁。" },
@@ -32,7 +33,11 @@
     { id: "bbs_member", icon: "🌐", name: "星火网友", desc: "在 1999 星火 BBS 的除夕灌水区留下自己的跨年帖。" },
     { id: "pixel_artist", icon: "🖌️", name: "像素画师", desc: "使用 ChronoPaint 99 创作并保存了一幅画作到相册。" },
     { id: "hex_hacker", icon: "🔍", name: "逆向黑客", desc: "用十六进制查看器检视加密文件，发现了底层暗码。" },
-    { id: "starfire_vault", icon: "🌟", name: "星火归档（第二章）", desc: "解开星火 BBS 私密版块，读到《2000年元旦的承诺》。" }
+    { id: "starfire_vault", icon: "🌟", name: "星火归档（第二章）", desc: "解开星火 BBS 私密版块，读到《2000年元旦的承诺》。" },
+    { id: "icq_chatter", icon: "💬", name: "千禧网友", desc: "在 ChronoICQ 99 中与在线好友互动并拿到校验线索。" },
+    { id: "capsule_opener", icon: "📦", name: "跨世纪解码者（第三章）", desc: "成功解压加密邮件附件 2000_capsule.zip，完成第三章。" },
+    { id: "save_archivist", icon: "💾", name: "数据备份员", desc: "导出一份 ChronoOS 99 存档码或 JSON 备份文件。" },
+    { id: "grand_master", icon: "👑", name: "千禧大满贯", desc: "完成全部三章共 13 项系统调查任务！" }
   ];
 
   const MAILS = [
@@ -91,6 +96,20 @@
         "我把一些维修备忘录扔进了回收站，把日记藏成了隐藏文件，又把最终计划交给了守护进程看管。\n" +
         "如果你对底层字节感兴趣，也可以在文件管理器里用「Hex 检视」看看 .secret_2000.dat —— 我在里面埋了星火 BBS 私密归档的口令。\n" +
         "另外，C:\\System\\boot.log 里也记着一个小彩蛋。"
+    },
+    {
+      id: "mail_capsule",
+      from: "林远 <lin@chrono99.local>",
+      to: "2000年后的你 <future@chrono99.local>",
+      date: "1999-12-31 23:54",
+      subject: "【加密附件】2000_capsule.zip — 跨世纪讯号",
+      clue: false,
+      attachment: { name: "2000_capsule.zip", size: "4.2 KB", encrypted: true },
+      body:
+        "这封邮件里附带了我打包好的跨世纪时间胶囊（2000_capsule.zip）。\n\n" +
+        "为了防止被千年虫误删，我给压缩包设了一个 4 位数字校验密码。\n" +
+        "密码的生成规则我留在了「ChronoICQ 99」里——连上 56K 拨号后，找在线的陈默或者星火站长 Bot 聊两句就知道怎么算了！\n\n" +
+        "点击下方附件卡片即可启动 WinZip 99 解压器。"
     }
   ];
 
@@ -110,6 +129,13 @@
     { key: "dialConnected", label: "1. 打开「拨号上网 56K」拨打 16300 连上千禧网络" },
     { key: "hexInspected", label: "2. 用「Hex 检视」分析加密文件，找出星火 BBS 私密口令" },
     { key: "bbsVaultUnlocked", label: "3. 登录「星火 BBS」进入私密归档，解锁《2000年元旦的承诺》" }
+  ];
+
+  // 第三章：跨世纪讯号 3 步
+  const CH3_STEPS = [
+    { key: "icqChatted", label: "1. 在「ChronoICQ 99」与好友或星火 Bot 互动，获取压缩包校验规则" },
+    { key: "mailAttachmentOpened", label: "2. 在「ChronoMail」中打开加密附件 2000_capsule.zip" },
+    { key: "capsuleUnlocked", label: "3. 输入 4 位校验密码解压时间胶囊，阅读《致新世纪的回信.txt》" }
   ];
 
   function defaultState() {
@@ -137,7 +163,12 @@
       bbsVaultUnlocked: false,
       bbsUserPosts: [],
       savedPaintings: [],
-      stickyText: "【我的调查笔记】\n• 密钥线索：\n• 进程 PID：\n• BBS 口令：\n",
+      stickyText: "【我的调查笔记】\n• 主线密钥：\n• BBS 口令：\n• 胶囊密码：\n",
+      // 第三章：跨世纪讯号
+      icqChatted: false,
+      icqHistory: {},
+      mailAttachmentOpened: false,
+      capsuleUnlocked: false,
       readMails: [],
       viewedPhotos: [],
       achievements: [],
@@ -210,6 +241,26 @@
     return CH2_STEPS.reduce((acc, s) => acc + (state[s.key] ? 1 : 0), 0);
   }
 
+  function countCh3Steps() {
+    if (!state) return 0;
+    return CH3_STEPS.reduce((acc, s) => acc + (state[s.key] ? 1 : 0), 0);
+  }
+
+  function countTotalSteps() {
+    return countSteps() + countCh2Steps() + countCh3Steps();
+  }
+
+  function getTotalStepCount() {
+    return STEPS.length + CH2_STEPS.length + CH3_STEPS.length;
+  }
+
+  function checkGrandMaster() {
+    if (state && countTotalSteps() >= getTotalStepCount() && !state.achievements.includes("grand_master")) {
+      unlockAchievement("grand_master");
+      recordRun("全三章通关");
+    }
+  }
+
   function unlockAchievement(id) {
     if (!state || state.achievements.includes(id)) return false;
     const def = ACHIEVEMENTS.find((a) => a.id === id);
@@ -223,6 +274,80 @@
     });
     NS.bus.emit("state:change");
     return true;
+  }
+
+  // ===================== 速通排行榜（独立持久化，重置存档不丢失） =====================
+  function getRecords() {
+    try {
+      const raw = localStorage.getItem(RECORDS_KEY);
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) return arr;
+      }
+    } catch (e) {}
+    return [];
+  }
+
+  function recordRun(category) {
+    if (!state) return;
+    const elapsedSec = Math.max(1, Math.floor((Date.now() - (state.startedAt || Date.now())) / 1000));
+    const records = getRecords();
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    records.push({
+      category: category || "第一章通关",
+      elapsedSec,
+      elapsedText: `${String(Math.floor(elapsedSec / 60)).padStart(2, "0")}:${String(elapsedSec % 60).padStart(2, "0")}`,
+      achievements: state.achievements.length,
+      date: dateStr
+    });
+    records.sort((a, b) => a.elapsedSec - b.elapsedSec);
+    try {
+      localStorage.setItem(RECORDS_KEY, JSON.stringify(records.slice(0, 15)));
+    } catch (e) {}
+  }
+
+  function clearRecords() {
+    try { localStorage.removeItem(RECORDS_KEY); } catch (e) {}
+  }
+
+  // ===================== 存档导出 / 导入 =====================
+  function exportSaveCode() {
+    save();
+    const payload = JSON.stringify({ v: 3, state });
+    try {
+      return btoa(unescape(encodeURIComponent(payload)));
+    } catch (e) {
+      return payload;
+    }
+  }
+
+  function importSaveCode(raw) {
+    const trimmed = (raw || "").trim();
+    if (!trimmed) return { ok: false, error: "存档内容为空" };
+    let jsonStr = trimmed;
+    if (!trimmed.startsWith("{")) {
+      try {
+        jsonStr = decodeURIComponent(escape(atob(trimmed)));
+      } catch (e) {
+        return { ok: false, error: "存档码解码失败，请检查是否复制完整" };
+      }
+    }
+    try {
+      const parsed = JSON.parse(jsonStr);
+      const importedState = parsed && parsed.state ? parsed.state : parsed;
+      if (!importedState || typeof importedState !== "object" || typeof importedState.year !== "number") {
+        return { ok: false, error: "无效的 ChronoOS 99 存档格式" };
+      }
+      state = Object.assign(defaultState(), importedState);
+      save();
+      NS.audio.setMuted(!!state.muted);
+      applyVisualSettings();
+      NS.bus.emit("state:change");
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, error: "JSON 解析失败，请确认存档未被篡改" };
+    }
   }
 
   function markMailRead(id) {
@@ -370,6 +495,13 @@
         desc: "隐藏支线已解锁"
       });
     }
+    if (state.capsuleUnlocked) {
+      list.push({
+        type: "secret_capsule",
+        name: "致新世纪的回信.txt",
+        desc: "已从 2000_capsule.zip 解压（第三章）"
+      });
+    }
     return list;
   }
 
@@ -378,17 +510,27 @@
     MAILS,
     STEPS,
     CH2_STEPS,
+    CH3_STEPS,
     get: () => state,
     load,
     save,
     applyVisualSettings,
     countSteps,
     countCh2Steps,
+    countCh3Steps,
+    countTotalSteps,
+    getTotalStepCount,
+    checkGrandMaster,
     unlockAchievement,
     markMailRead,
     markPhotoViewed,
     getUnreadMailCount,
     getElapsedString,
+    getRecords,
+    recordRun,
+    clearRecords,
+    exportSaveCode,
+    importSaveCode,
     listDir
   };
 })();

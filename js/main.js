@@ -66,9 +66,10 @@
 
     const done = NS.store.countSteps();
     const total = NS.store.STEPS.length;
-    const ch2 = NS.store.countCh2Steps();
-    progressText.textContent = done >= total ? `${done}/${total} · 二章 ${ch2}/3` : `${done} / ${total}`;
-    progressDot.classList.toggle("done", done >= total && ch2 >= 3);
+    const totDone = NS.store.countTotalSteps();
+    const totAll = NS.store.getTotalStepCount();
+    progressText.textContent = done >= total ? `总 ${totDone}/${totAll}` : `${done} / ${total}`;
+    progressDot.classList.toggle("done", totDone >= totAll);
 
     const mm = String(state.month).padStart(2, "0");
     const dd = String(state.day).padStart(2, "0");
@@ -106,6 +107,7 @@
       { glyph: "🗑️", label: "回收站", badge: !state.memoRestored ? 1 : 0, fn: () => NS.apps.openRecycleBin() },
       { glyph: "📞", label: "拨号上网", fn: () => NS.extra.openDialer() },
       { glyph: "🌐", label: "星火 BBS", pulse: state.dialConnected && !state.bbsVaultUnlocked, fn: () => NS.extra.openBBS() },
+      { glyph: "💬", label: "ChronoICQ", badge: state.dialConnected && !state.icqChatted ? 1 : 0, pulse: state.dialConnected && !state.icqChatted, fn: () => NS.extra.openICQ() },
       { glyph: "🎨", label: "画图板 99", fn: () => NS.extra.openPaint() },
       { glyph: "🎵", label: "ChronoAmp", fn: () => NS.apps.openPlayer() },
       { glyph: "🗒️", label: "调查便签", fn: () => NS.extra.openStickyNote() },
@@ -134,6 +136,14 @@
         label: "2026彩蛋信",
         pulse: true,
         fn: () => NS.apps.openBonusLetter()
+      });
+    }
+    if (state.capsuleUnlocked) {
+      items.push({
+        glyph: "📦",
+        label: "新世纪回信",
+        pulse: true,
+        fn: () => NS.extra.openCapsuleLetter()
       });
     }
 
@@ -219,12 +229,14 @@
     else if (app === "recycle") NS.apps.openRecycleBin();
     else if (app === "dialer") NS.extra.openDialer();
     else if (app === "bbs") NS.extra.openBBS();
+    else if (app === "icq") NS.extra.openICQ();
     else if (app === "paint") NS.extra.openPaint();
     else if (app === "sticky") NS.extra.openStickyNote();
     else if (app === "player") NS.apps.openPlayer();
     else if (app === "minesweeper") NS.apps.openMinesweeper();
     else if (app === "control") NS.apps.openControlPanel();
-    else if (app === "achievements") NS.apps.openAchievements();
+    else if (app === "achievements") NS.apps.openAchievements("progress");
+    else if (app === "saves") NS.apps.openAchievements("saves");
     else if (app === "clock") NS.apps.openClockWindow();
   }
 
@@ -294,6 +306,8 @@
         NS.apps.openExplorer();
       } else if (act === "dialer") {
         NS.extra.openDialer();
+      } else if (act === "icq") {
+        NS.extra.openICQ();
       } else if (act === "crt") {
         const s = NS.store.get();
         s.crt = !s.crt;

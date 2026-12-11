@@ -133,14 +133,14 @@
       return existing.win;
     }
 
-    const mobile = window.innerWidth <= 680;
-    const width = mobile ? window.innerWidth - 16 : Math.min(opts.width || 460, window.innerWidth - 20);
-    const height = opts.height ? Math.min(opts.height, window.innerHeight - 64) : null;
+    const mobile = window.innerWidth <= 768;
+    const width = mobile ? window.innerWidth - 12 : Math.min(opts.width || 460, window.innerWidth - 20);
+    const height = opts.height ? Math.min(opts.height, window.innerHeight - 58) : null;
 
     let x = typeof opts.x === "number" ? opts.x : 118 + (cascadeOffset % 6) * 26;
     let y = typeof opts.y === "number" ? opts.y : 34 + (cascadeOffset % 6) * 24;
     cascadeOffset++;
-    if (mobile) { x = 8; y = 12; }
+    if (mobile) { x = 6; y = 8; }
 
     const pos = clampPos(x, y, width, height || 320);
 
@@ -390,6 +390,22 @@
       });
       if (topId) closeWindow(topId);
     }
+  });
+
+  window.addEventListener("resize", () => {
+    const mobile = window.innerWidth <= 768;
+    openMap.forEach((entry) => {
+      if (entry.win.classList.contains("maximized")) return;
+      if (mobile) {
+        entry.win.style.left = "6px";
+        entry.win.style.top = "8px";
+        entry.win.style.width = (window.innerWidth - 12) + "px";
+      } else {
+        const pos = clampPos(entry.win.offsetLeft, entry.win.offsetTop, entry.win.offsetWidth, entry.win.offsetHeight);
+        entry.win.style.left = pos.x + "px";
+        entry.win.style.top = pos.y + "px";
+      }
+    });
   });
 
   NS.bus.on("toast", (payload) => {

@@ -1309,20 +1309,174 @@ body.crt-on .crt-overlay { opacity: 1; }
   100% { opacity: 0; }
 }
 
-/* ===================== 移动端适配 ===================== */
-@media (max-width: 680px) {
+/* ===================== 第三章、速通榜与存档管理样式 ===================== */
+.icq-layout {
+  display: grid;
+  grid-template-columns: 165px 1fr;
+  gap: 8px;
+  min-height: 310px;
+  flex: 1;
+}
+.icq-roster {
+  background: var(--win-surface);
+  border: 2px inset var(--win-dark);
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.icq-contact {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #e5e2dc;
+  padding: 8px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.icq-contact:hover { background: var(--accent-soft); }
+.icq-contact.active { background: var(--accent); color: #fff; }
+.icq-contact.active .icq-cuin { color: #dbeafe; }
+.icq-avatar { font-size: 20px; line-height: 1; }
+.icq-cmeta { display: flex; flex-direction: column; min-width: 0; }
+.icq-cname { font-size: 12px; font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.icq-cuin { font-size: 10px; color: var(--ink-muted); font-family: var(--font-mono); }
+.icq-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #9ca3af;
+  display: inline-block;
+}
+.icq-dot.on { background: #22c55e; box-shadow: 0 0 5px #22c55e; }
+
+.icq-chat {
+  background: var(--win-surface);
+  border: 2px inset var(--win-dark);
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.icq-chat-head {
+  padding-bottom: 6px;
+  border-bottom: 1px solid #d4d0c8;
+}
+.icq-messages {
+  flex: 1;
+  min-height: 140px;
+  max-height: 220px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+.icq-msg {
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 6px 8px;
+  border-radius: 3px;
+  max-width: 92%;
+  align-self: flex-start;
+}
+.icq-msg.me {
+  background: #dcfce7;
+  border-color: #86efac;
+  align-self: flex-end;
+}
+.icq-msg-who { font-size: 10px; font-weight: 700; color: var(--ink-muted); margin-bottom: 2px; }
+.icq-msg-txt { font-size: 12px; white-space: pre-wrap; line-height: 1.5; }
+.icq-quick {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.mail-attach-card {
+  margin-top: 8px;
+  width: 100%;
+  background: #f8fafc;
+  border: 2px outset var(--win-light);
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.mail-attach-card:hover { background: var(--accent-soft); }
+
+.zip-box {
+  background: var(--win-surface);
+  border: 2px inset var(--win-dark);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.lb-table th, .lb-table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 6px 6px;
+  text-align: left;
+}
+.lb-table th {
+  background: #f1f5f9;
+  font-weight: 700;
+}
+
+.save-box {
+  background: var(--win-surface);
+  border: 2px inset var(--win-dark);
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+/* ===================== 移动端 & 触控屏全面适配 ===================== */
+@media (max-width: 768px) {
   .icons-grid {
     flex-direction: row;
     flex-wrap: wrap;
     align-content: flex-start;
-    gap: 8px;
+    gap: 8px 6px;
+    left: 8px;
+    right: 8px;
+    top: 10px;
+    bottom: 48px;
+    max-width: none;
+    overflow-y: auto;
   }
-  .desk-icon { width: 76px; font-size: 11px; }
-  .mail-layout { grid-template-columns: 1fr; }
-  .mail-list { max-height: 145px; }
+  .desk-icon {
+    width: 74px;
+    font-size: 11px;
+    padding: 6px 2px;
+  }
+  .desk-icon .glyph { font-size: 28px; }
+  .window {
+    min-width: 0;
+    width: calc(100vw - 12px) !important;
+    max-width: calc(100vw - 12px);
+    max-height: calc(100vh - 52px);
+  }
+  .win-ctrl-btn { width: 28px; height: 24px; font-size: 12px; }
+  .win-btn { min-height: 30px; padding: 5px 10px; }
+  .mail-layout, .icq-layout { grid-template-columns: 1fr; }
+  .mail-list, .icq-roster { max-height: 135px; }
   .pill-label { display: none; }
   .task-windows { display: none; }
   .clock-btn { padding: 3px 6px; font-size: 11px; }
   .tray-btn { padding: 3px 7px; }
-  .window { min-width: 280px; }
+  .start-menu { width: min(260px, calc(100vw - 12px)); max-height: calc(100vh - 56px); overflow-y: auto; }
 }
+

@@ -410,6 +410,7 @@
                   state.bbsVaultUnlocked = true;
                   NS.store.save();
                   NS.store.unlockAchievement("starfire_vault");
+                  NS.store.checkGrandMaster();
                   launchFireworks(3600);
                   NS.bus.emit("state:change");
                   render();
@@ -613,6 +614,279 @@
     });
   }
 
+  // ===================== 9. ChronoICQ 99 复古即时通讯（第三章） =====================
+  function openICQ() {
+    const CONTACTS = [
+      {
+        id: "chenmo",
+        uin: "10002000",
+        name: "陈默",
+        avatar: "😎",
+        online: true,
+        sig: "在天台看烟花，56K 挂机中...",
+        intro: "老林？不对，你是后来点亮这台电脑的朋友吧！林远让我如果有人上线，就转告你：ChronoMail 里那封《2000_capsule.zip》加密附件，密码是用「跨世纪年份校验法」算出来的。",
+        quick: [
+          { label: "校验法怎么算？", reply: "哈哈，具体公式我记不太清了，不过「星火站长 Bot (#10000001)」里有记录！你去点它发一句 `checksum` 或 `verify` 就能查到。" },
+          { label: "今晚烟花好看吗？", reply: "超美！对面大楼顶上的 2000 霓虹灯牌亮得像白昼一样，我都拍进像素相册里了！" }
+        ]
+      },
+      {
+        id: "bot",
+        uin: "10000001",
+        name: "星火站长 Bot",
+        avatar: "🤖",
+        online: true,
+        sig: "24h 自动值守 · 发送 checksum 查询算法",
+        intro: "[Starfire Bot v1.99] 欢迎使用星火即时通！发送 `checksum`、`verify` 或点击下方快捷指令查询时间胶囊校验规则。",
+        quick: [
+          { label: "checksum (查询校验码)", reply: "[校验算法查询结果]\n跨世纪时间胶囊 2000_capsule.zip 采用「双世纪年份求和校验」：\n旧世纪末年 (1999) + 新世纪元年 (2000) = 3999\n请前往「ChronoMail 邮件」点击附件卡片，输入 3999 解压！" },
+          { label: "help (可用指令)", reply: "支持指令：checksum / verify / status。提示：1999 + 2000 = 3999。" }
+        ]
+      },
+      {
+        id: "linyuan",
+        uin: "10001999",
+        name: "林远 (本机主人)",
+        avatar: "🧑‍💻",
+        online: false,
+        sig: "离座吃除夕饺子去了，2000年见",
+        intro: "[离线留言 · 1999-12-31 23:54] 我把最后一封信打成加密包 2000_capsule.zip 发到了 ChronoMail。连上网络后问问陈默或星火 Bot，就能算出解压密码。",
+        quick: [
+          { label: "新年快乐，林远！", reply: "[系统自动回复] 林远当前处于离线状态，你的跨世纪祝福已存入本地时间胶囊。" }
+        ]
+      }
+    ];
+
+    let activeId = "chenmo";
+
+    NS.wm.createWindow({
+      id: "icq",
+      title: "💬 ChronoICQ 99 — 复古即时通讯",
+      width: 560,
+      height: 430,
+      builder(body) {
+        function render() {
+          const state = NS.store.get();
+          body.innerHTML = "";
+
+          if (!state.dialConnected) {
+            body.innerHTML = `
+              <div class="sunken-panel" style="padding:18px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center;">
+                <div style="font-size:28px;">💬</div>
+                <div style="font-weight:700;">ChronoICQ 99 当前处于离线状态</div>
+                <div style="font-size:12px;color:var(--ink-muted);">请先通过「拨号上网 56K」拨打 16300 接入网络后再登录聊天。</div>
+                <button class="win-btn primary" id="btnIcqDial" type="button">📞 打开拨号网络 56K</button>
+              </div>
+            `;
+            body.querySelector("#btnIcqDial").addEventListener("click", openDialer);
+            return;
+          }
+
+          const layout = document.createElement("div");
+          layout.className = "icq-layout";
+
+          const roster = document.createElement("div");
+          roster.className = "icq-roster";
+          CONTACTS.forEach((c) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "icq-contact" + (c.id === activeId ? " active" : "");
+            btn.innerHTML = `
+              <span class="icq-avatar">${c.avatar}</span>
+              <span class="icq-cmeta">
+                <span class="icq-cname"><i class="icq-dot ${c.online ? "on" : ""}"></i>${c.name}</span>
+                <span class="icq-cuin">#${c.uin}</span>
+              </span>
+            `;
+            btn.addEventListener("click", () => {
+              activeId = c.id;
+              NS.audio.playSfx("click");
+              render();
+            });
+            roster.appendChild(btn);
+          });
+
+          const cur = CONTACTS.find((c) => c.id === activeId) || CONTACTS[0];
+          state.icqHistory = state.icqHistory || {};
+          const history = state.icqHistory[cur.id] || [];
+
+          const chat = document.createElement("div");
+          chat.className = "icq-chat";
+          chat.innerHTML = `
+            <div class="icq-chat-head">
+              <div><strong>${cur.avatar} ${cur.name}</strong> <span style="font-size:11px;color:var(--ink-muted);">(#${cur.uin})</span></div>
+              <div style="font-size:11px;color:var(--ink-muted);">${cur.sig}</div>
+            </div>
+            <div class="icq-messages" id="icqMsgs"></div>
+            <div class="icq-quick" id="icqQuick"></div>
+            <div class="bbs-reply-row">
+              <input type="text" id="icqInput" placeholder="输入消息（试试发送 checksum 或打个招呼）..." maxlength="120">
+              <button class="win-btn primary" id="icqSend" type="button">发送</button>
+            </div>
+          `;
+
+          const msgsEl = chat.querySelector("#icqMsgs");
+          const addBubble = (who, text, isMe) => {
+            const b = document.createElement("div");
+            b.className = "icq-msg" + (isMe ? " me" : "");
+            b.innerHTML = `<div class="icq-msg-who">${who}</div><div class="icq-msg-txt"></div>`;
+            b.querySelector(".icq-msg-txt").textContent = text;
+            msgsEl.appendChild(b);
+          };
+          addBubble(cur.name, cur.intro, false);
+          history.forEach((h) => addBubble(h.me ? "你 (@TimeTraveler)" : cur.name, h.text, h.me));
+          setTimeout(() => { msgsEl.scrollTop = msgsEl.scrollHeight; }, 0);
+
+          const sendText = (txt, presetReply) => {
+            const clean = (txt || "").trim();
+            if (!clean) return;
+            state.icqHistory[cur.id] = state.icqHistory[cur.id] || [];
+            state.icqHistory[cur.id].push({ me: true, text: clean });
+            let reply = presetReply;
+            if (!reply) {
+              const low = clean.toLowerCase();
+              if (cur.id === "bot") {
+                if (low.includes("check") || low.includes("verify") || low.includes("密码") || low.includes("校验")) {
+                  reply = cur.quick[0].reply;
+                } else {
+                  reply = "[Starfire Bot] 收到指令。输入 `checksum` 可查询 2000_capsule.zip 的校验密码算法（1999 + 2000 = 3999）。";
+                }
+              } else if (cur.id === "chenmo") {
+                if (low.includes("密码") || low.includes("校验") || low.includes("zip") || low.includes("附件")) {
+                  reply = cur.quick[0].reply;
+                } else {
+                  reply = "哈哈新年快乐！对了，别忘了问问星火站长 Bot 关于 `checksum` 的事，能解开老林的邮件压缩包！";
+                }
+              } else {
+                reply = cur.quick[0].reply;
+              }
+            }
+            state.icqHistory[cur.id].push({ me: false, text: reply });
+            if (!state.icqChatted && cur.online) {
+              state.icqChatted = true;
+              NS.store.unlockAchievement("icq_chatter");
+              NS.store.checkGrandMaster();
+            }
+            NS.store.save();
+            NS.audio.playSfx("icq");
+            NS.bus.emit("state:change");
+            render();
+          };
+
+          const quickEl = chat.querySelector("#icqQuick");
+          cur.quick.forEach((q) => {
+            const qb = document.createElement("button");
+            qb.type = "button";
+            qb.className = "win-btn";
+            qb.textContent = "⚡ " + q.label;
+            qb.addEventListener("click", () => sendText(q.label, q.reply));
+            quickEl.appendChild(qb);
+          });
+
+          chat.querySelector("#icqSend").addEventListener("click", () => {
+            sendText(chat.querySelector("#icqInput").value);
+          });
+          chat.querySelector("#icqInput").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") sendText(e.target.value);
+          });
+
+          layout.append(roster, chat);
+          body.appendChild(layout);
+        }
+        render();
+      }
+    });
+  }
+
+  // ===================== 10. WinZip 99 加密附件解压器（第三章） =====================
+  function openZipUnpacker(fileName) {
+    const state = NS.store.get();
+    if (!state.mailAttachmentOpened) {
+      state.mailAttachmentOpened = true;
+      NS.store.save();
+      NS.store.checkGrandMaster();
+      NS.bus.emit("state:change");
+    }
+
+    NS.wm.createWindow({
+      id: "winzip",
+      title: "📦 WinZip 99 — " + (fileName || "2000_capsule.zip"),
+      width: 440,
+      builder(body) {
+        function render() {
+          const s = NS.store.get();
+          body.innerHTML = `
+            <div class="zip-box">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:30px;">📦</span>
+                <div>
+                  <div style="font-weight:700;">${fileName || "2000_capsule.zip"}</div>
+                  <div style="font-size:11px;color:var(--ink-muted);">内含 1 个加密档案：致新世纪的回信.txt (PKZIP 2.0 加密)</div>
+                </div>
+              </div>
+              ${s.capsuleUnlocked
+                ? `<div class="sunken-panel" style="background:#f0fdf4;color:#166534;">✅ 已成功解压至 <code>C:\\MyFiles\\致新世纪的回信.txt</code>！</div>
+                   <button class="win-btn primary" id="btnReadCapsule" type="button">💌 阅读《致新世纪的回信.txt》</button>`
+                : `<div style="font-size:12px;color:var(--ink-muted);">请输入 4 位数字校验密码（线索在「ChronoICQ 99」的陈默与星火站长 Bot 对话中）：</div>
+                   <div class="bbs-reply-row">
+                     <input type="text" id="zipPwd" placeholder="输入 4 位密码..." maxlength="12">
+                     <button class="win-btn primary" id="btnUnzip" type="button">🔓 解压档案</button>
+                   </div>
+                   <div id="zipMsg" style="font-size:12px;color:var(--danger);"></div>`
+              }
+            </div>
+          `;
+
+          if (s.capsuleUnlocked) {
+            body.querySelector("#btnReadCapsule").addEventListener("click", openCapsuleLetter);
+            return;
+          }
+
+          const tryUnzip = () => {
+            const pwd = (body.querySelector("#zipPwd").value || "").trim();
+            if (pwd === "3999") {
+              s.capsuleUnlocked = true;
+              NS.store.save();
+              NS.audio.playSfx("unzip");
+              NS.store.unlockAchievement("capsule_opener");
+              NS.store.checkGrandMaster();
+              launchFireworks(4800);
+              NS.bus.emit("state:change");
+              render();
+              openCapsuleLetter();
+            } else {
+              NS.audio.playSfx("error");
+              NS.wm.shakeWindow("winzip");
+              body.querySelector("#zipMsg").textContent = "⛔ CRC 校验失败：密码错误！提示：在 ChronoICQ 99 找星火 Bot 发送 checksum。";
+            }
+          };
+          body.querySelector("#btnUnzip").addEventListener("click", tryUnzip);
+          body.querySelector("#zipPwd").addEventListener("keydown", (e) => {
+            if (e.key === "Enter") tryUnzip();
+          });
+        }
+        render();
+      }
+    });
+  }
+
+  function openCapsuleLetter() {
+    const state = NS.store.get();
+    NS.apps.openNoteWindow(
+      "💌 致新世纪的回信.txt（终章）",
+      "你好，跨越二十多年读到这封信的旅人：\n\n" +
+      "从回收站里翻出备忘录，把系统时钟拨过 2000 年，在黑底绿字的终端里解开最终计划；\n" +
+      "再到听着 56K 拨号声连上星火 BBS、用十六进制工具翻找暗码，最后在 ChronoICQ 里和当年的朋友打了个招呼……\n\n" +
+      "这台老旧的 ChronoOS 99 已经把 1999 年除夕夜所有的记忆，完完整整地交到了你手里。\n" +
+      "1999 + 2000 = 3999，愿新旧世纪交汇时的那份好奇与热忱，陪你走过每一个崭新的年份。\n\n" +
+      "————————————————————\n" +
+      `👑 ChronoOS 99 全部三章探索记录\n` +
+      `• 总调查进度：${NS.store.countTotalSteps()} / ${NS.store.getTotalStepCount()}\n` +
+      `• 已解锁成就：${state.achievements.length} / ${NS.store.ACHIEVEMENTS.length}\n` +
+      `• 本次耗时：${NS.store.getElapsedString()}`
+    );
+  }
+
   NS.extra = {
     launchFireworks,
     startY2KCountdown,
@@ -621,6 +895,9 @@
     openBBS,
     openHexViewer,
     openPaint,
-    openStickyNote
+    openStickyNote,
+    openICQ,
+    openZipUnpacker,
+    openCapsuleLetter
   };
 })();

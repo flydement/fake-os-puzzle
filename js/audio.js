@@ -138,6 +138,16 @@
           tone(220 + Math.random() * 240, 0.09, "sawtooth", 0.025);
           tone(880 + Math.random() * 440, 0.12, "triangle", 0.02, 0.05);
           break;
+        case "icq":
+          // 复古 ICQ/OICQ 经典“咳咳/敲门”消息提示音
+          tone(987.77, 0.075, "triangle", 0.055, 0);
+          tone(1318.51, 0.11, "sine", 0.055, 0.085);
+          break;
+        case "unzip":
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, idx) => {
+            tone(f, 0.14, "triangle", 0.05, idx * 0.065);
+          });
+          break;
         default:
           tone(620, 0.05, "square", 0.03);
       }
